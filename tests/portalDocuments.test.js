@@ -6,14 +6,16 @@ import {
   documentLabel,
   isGasForm,
   matchesSearch,
-  resolveDocumentTotal,
+  resolveDocumentGrandTotal,
   siteAddressLine,
 } from '../src/portal/lib/documents.js';
 
-// These mirror trade-flow-app/tests/documentTotals.test.ts on purpose. The
-// portal carries a copy of that arithmetic because the two live in separate
-// repositories, and these assertions are what makes drift fail a build rather
-// than reach a customer's invoice.
+// These mirror trade-flow-app/tests/documentTotals.test.ts on purpose.
+//
+// They now exercise the verbatim copy of the app's module itself, not a
+// hand-written port — documents.js re-exports it, and Node strips the types
+// natively. So these assertions guard the actual code the portal runs, and a
+// bad re-copy of the app's file fails here.
 
 test('grand total includes VAT', () => {
   const t = computeDocumentTotals({items: [{quantity: 1, unitPrice: 100, vatPercent: 20}]});
@@ -62,15 +64,15 @@ test('totals round to whole pence', () => {
 
 test('a legacy row reports its real value, not the stored one', () => {
   // Written before the VAT fix: items carry 20%, total does not.
-  assert.equal(resolveDocumentTotal({
+  assert.equal(resolveDocumentGrandTotal({
     items: [{quantity: 1, unitPrice: 100, vatPercent: 20}],
     total: 100,
   }), 120);
 });
 
 test('a row with no items falls back to the stored total', () => {
-  assert.equal(resolveDocumentTotal({items: [], total: 250}), 250);
-  assert.equal(resolveDocumentTotal(null), 0);
+  assert.equal(resolveDocumentGrandTotal({items: [], total: 250}), 250);
+  assert.equal(resolveDocumentGrandTotal(null), 0);
 });
 
 // ─── Classification ────────────────────────────────────────────────

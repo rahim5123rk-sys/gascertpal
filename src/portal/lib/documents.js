@@ -2,8 +2,10 @@
  * Document classification and money, ported from the app.
  *
  * ⚠ SHARED LOGIC — KEEP IN SYNC
- *   trade-flow-app/src/utils/documentTotals.ts
  *   trade-flow-app/src/utils/documentFilters.ts
+ *
+ * The money side is NOT duplicated here: it is re-exported from
+ * appTemplate/documentTotals.ts, which is a byte copy of the app's module.
  *
  * These live in a separate repository, so this is a deliberate copy rather
  * than an import. The risk of a copy is drift, and drift here is not cosmetic:
@@ -91,68 +93,17 @@ export function documentLabel(doc) {
 }
 
 // ─── Money ─────────────────────────────────────────────────────────
+//
+// Re-exported from the verbatim copy of the app's own module rather than
+// reimplemented. There was briefly a second hand-written implementation here,
+// which is precisely the duplication that caused the VAT bug: two versions of
+// the same arithmetic drifting apart. Node strips types natively, so the .ts
+// loads here and in the tests without a build step.
 
-/** Values arrive from a jsonb column, so a number may be a string or absent. */
-function num(value) {
-  if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
-  if (typeof value !== 'string') return 0;
-  const parsed = parseFloat(value);
-  return Number.isFinite(parsed) ? parsed : 0;
-}
-
-/** Whole pence. Accumulated float error must never reach a total. */
-function money(value) {
-  return Math.round(value * 100) / 100;
-}
-
-/**
- * The one definition of what an invoice or quote is worth.
- *
- * Taken from the PDF's arithmetic, because the PDF is the figure the customer
- * actually paid. VAT is included; a discount scales VAT down with the goods.
- */
-export function computeDocumentTotals({ items, discountPercent, partialPayment } = {}) {
-  const list = Array.isArray(items) ? items : [];
-
-  let subtotal = 0;
-  let vatBeforeDiscount = 0;
-  for (const item of list) {
-    const lineExVat = num(item?.quantity) * num(item?.unitPrice);
-    subtotal += lineExVat;
-    vatBeforeDiscount += lineExVat * (num(item?.vatPercent) / 100);
-  }
-
-  const discountAmount = subtotal * (num(discountPercent) / 100);
-  // Guarded: a zero subtotal makes the ratio NaN.
-  const retainedRatio = subtotal === 0 ? 0 : (subtotal - discountAmount) / subtotal;
-  const vat = vatBeforeDiscount * retainedRatio;
-  const grandTotal = (subtotal - discountAmount) + vat;
-
-  return {
-    subtotal: money(subtotal),
-    discountAmount: money(discountAmount),
-    vat: money(vat),
-    grandTotal: money(grandTotal),
-    balanceDue: money(grandTotal - num(partialPayment)),
-  };
-}
-
-/**
- * A saved document's true value.
- *
- * Derived from the line items rather than read from documents.total, because
- * rows written before the VAT fix hold the VAT-exclusive figure. Falls back to
- * the stored column only when there are no usable items, so nothing reads £0.
- */
-export function resolveDocumentTotal(doc) {
-  if (!doc) return 0;
-  const items = Array.isArray(doc.items) ? doc.items : [];
-  if (items.length === 0) return money(num(doc.total));
-  return computeDocumentTotals({
-    items,
-    discountPercent: doc.discount_percent,
-  }).grandTotal;
-}
+export {
+  computeDocumentTotals,
+  resolveDocumentGrandTotal,
+} from '../appTemplate/documentTotals.ts';
 
 export function formatMoney(amount) {
   const value = Number(amount);

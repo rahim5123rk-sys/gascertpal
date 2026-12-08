@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useOutletContext, useParams } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import {
@@ -91,6 +91,89 @@ export default function DocumentView() {
     [doc],
   );
 
+  /**
+   * The app's template takes a flat DocumentData, not a database row, so the
+   * row is mapped into exactly that shape — same field names, same fallbacks
+   * the app uses when a value is absent.
+   */
+  const invoiceHtml = useMemo(() => {
+    if (!doc || isGasForm(doc)) return '';
+    const snap = doc.customer_snapshot ?? {};
+    const job = doc.job_address ?? {};
+    const settings = company?.settings ?? {};
+    const userDetails = settings.userDetailsById?.[profile?.id] ?? {};
+
+    try {
+      return buildDocumentHtml(
+        {
+          type: doc.type === 'quote' ? 'quote' : 'invoice',
+          number: Number(doc.number) || 1,
+          reference: doc.reference ?? undefined,
+          date: doc.issue_date || doc.date || '',
+          expiryDate: doc.expiry_date || doc.issue_date || doc.date || '',
+          status: doc.status ?? '',
+          customerName: snap.name ?? '',
+          customerCompany: snap.company_name ?? undefined,
+          customerAddress1: snap.address_line_1 ?? '',
+          customerAddress2: snap.address_line_2 ?? undefined,
+          customerCity: snap.city ?? '',
+          customerPostcode: snap.postal_code ?? '',
+          customerEmail: snap.email ?? undefined,
+          customerPhone: snap.phone ?? undefined,
+          jobAddress1: job.address_line_1 ?? snap.address_line_1 ?? '',
+          jobAddress2: job.address_line_2 ?? undefined,
+          jobCity: job.city ?? snap.city ?? '',
+          jobPostcode: job.postcode ?? snap.postal_code ?? '',
+          items: Array.isArray(doc.items) ? doc.items : [],
+          discountPercent: Number(doc.discount_percent) || 0,
+          partialPayment: 0,
+          notes: doc.notes ?? undefined,
+          paymentInfo: undefined,
+        },
+        {
+          name: company?.name || 'Your Company',
+          email: company?.email || '',
+          phone: company?.phone || '',
+          address: company?.address || '',
+          logoUrl: logoUrl || undefined,
+          signatureBase64: settings.signatureBase64 || null,
+          invoiceTerms: settings.invoiceTerms || '',
+          quoteTerms: settings.quoteTerms || '',
+          gasSafeNumber: userDetails.gasSafeRegisterNumber || '',
+          gasLicenceNumber: userDetails.gasLicenceNumber || '',
+        },
+      );
+    } catch (e) {
+      console.error('[DocumentView] template failed', e);
+      return '';
+    }
+  }, [doc, company, logoUrl, profile?.id]);
+
+  /** Size the iframe to its content so the page scrolls, not the frame. */
+  const fitFrame = useCallback(() => {
+    const el = frameRef.current;
+    const body = el?.contentDocument?.body;
+    if (!body) return;
+    setFrameHeight(Math.max(body.scrollHeight + 32, 400));
+  }, []);
+
+  /**
+   * Print the iframe, not the page.
+   *
+   * Printing the page would carry the portal's chrome and its stylesheet into
+   * the output. Printing the frame's own window gives exactly the document the
+   * app's template produced — which is the point of rendering it this way.
+   */
+  const printDocument = useCallback(() => {
+    const frame = frameRef.current?.contentWindow;
+    if (frame) {
+      frame.focus();
+      frame.print();
+    } else {
+      window.print();
+    }
+  }, []);
+
   if (loading) return <div className="p-6"><p className="gp-muted text-sm">Loading…</p></div>;
 
   if (error) {
@@ -124,139 +207,46 @@ export default function DocumentView() {
         </div>
         <div className="flex items-center gap-2">
           <span className="gp-pill">{doc.status ?? '—'}</span>
-          <button className="gp-btn gp-btn-primary" onClick={() => window.print()}>
+          <button
+            className="gp-btn gp-btn-primary"
+            onClick={gasForm ? () => window.print() : printDocument}
+          >
             Print / Save as PDF
           </button>
         </div>
       </div>
 
-      <div className="gp-card print-sheet" style={{ padding: 32 }}>
-        {/* ── Header ── */}
-        <div className="flex flex-wrap justify-between gap-6">
-          <div style={{ flex: 1, minWidth: 220 }}>
-            {logoUrl
-              ? <img src={logoUrl} alt="" style={{ maxHeight: 56, maxWidth: 200, objectFit: 'contain' }} />
-              : <p className="gp-title" style={{ fontSize: 20, fontWeight: 800 }}>{company?.name ?? 'Your Company'}</p>}
-            <div className="text-xs gp-muted mt-2" style={{ lineHeight: 1.6 }}>
-              {company?.address && <div>{String(company.address).replace(/\n/g, ', ')}</div>}
-              {company?.phone && <div>{company.phone}</div>}
-              {company?.email && <div>{company.email}</div>}
-              {userDetails.gasSafeRegisterNumber && (
-                <div className="mt-1">
-                  <span className="gp-title" style={{ fontWeight: 600 }}>Gas Safe Reg: </span>
-                  {userDetails.gasSafeRegisterNumber}
-                </div>
-              )}
-              {userDetails.gasLicenceNumber && (
-                <div>
-                  <span className="gp-title" style={{ fontWeight: 600 }}>Licence No: </span>
-                  {userDetails.gasLicenceNumber}
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div style={{ textAlign: 'right', minWidth: 200 }}>
-            <p className="gp-title" style={{ fontSize: 26, fontWeight: 800, letterSpacing: '-0.02em' }}>
-              {documentLabel(doc).toUpperCase()}
-            </p>
-            <dl className="text-xs mt-2" style={{ lineHeight: 1.8 }}>
-              <MetaRow label="Number" value={`#${String(doc.number ?? '').padStart(4, '0')}`} />
-              <MetaRow label={gasForm ? 'Issued' : 'Date'} value={docDate} />
-              {doc.expiry_date && (
-                <MetaRow label={gasForm ? 'Next due' : 'Due'} value={doc.expiry_date} />
-              )}
-              {doc.reference && <MetaRow label="Reference" value={doc.reference} />}
-            </dl>
-          </div>
-        </div>
-
-        {/* ── Addresses ── */}
-        <div className="grid gap-4 sm:grid-cols-2 mt-7">
-          <AddressBox title={gasForm ? 'Landlord / Client' : 'Bill to'} snap={doc.customer_snapshot} />
-          <AddressBox title="Property" addr={doc.job_address} fallback={doc.customer_snapshot} />
-        </div>
-
-        {/* ── Body ── */}
-        {gasForm ? (
+      {gasForm ? (
+        <div className="gp-card print-sheet" style={{ padding: 32 }}>
+          <GasFormHeader doc={doc} company={company} logoUrl={logoUrl} settings={settings} profileId={profile?.id} />
           <GasFormBody payload={payload} />
-        ) : (
-          <>
-            <table className="gp-table mt-7">
-              <thead>
-                <tr>
-                  <th>Description</th>
-                  <th style={{ textAlign: 'right', width: 70 }}>Qty</th>
-                  <th style={{ textAlign: 'right', width: 100 }}>Price</th>
-                  <th style={{ textAlign: 'right', width: 70 }}>VAT</th>
-                  <th style={{ textAlign: 'right', width: 110 }}>Total</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(doc.items ?? []).map((item, i) => (
-                  <tr key={i}>
-                    <td className="gp-title">{stripMarkup(item.description)}</td>
-                    <td className="gp-num" style={{ textAlign: 'right' }}>{item.quantity}</td>
-                    <td className="gp-num" style={{ textAlign: 'right' }}>{formatMoney(Number(item.unitPrice) || 0)}</td>
-                    <td className="gp-num" style={{ textAlign: 'right' }}>{Number(item.vatPercent) || 0}%</td>
-                    <td className="gp-num" style={{ textAlign: 'right' }}>
-                      {formatMoney((Number(item.quantity) || 0) * (Number(item.unitPrice) || 0))}
-                    </td>
-                  </tr>
-                ))}
-                {(doc.items ?? []).length === 0 && (
-                  <tr><td colSpan={5} className="gp-muted" style={{ padding: 20 }}>No line items.</td></tr>
-                )}
-              </tbody>
-            </table>
-
-            <div className="flex justify-end mt-5">
-              <dl className="text-sm" style={{ width: 260 }}>
-                <TotalRow label="Subtotal" value={formatMoney(totals.subtotal)} />
-                {totals.discountAmount > 0 && (
-                  <TotalRow
-                    label={`Discount (${Number(doc.discount_percent) || 0}%)`}
-                    value={`−${formatMoney(totals.discountAmount)}`}
-                  />
-                )}
-                <TotalRow label="Total VAT" value={formatMoney(totals.vat)} />
-                <div style={{ borderTop: '1px solid var(--gp-title)', marginTop: 6, paddingTop: 6 }}>
-                  <TotalRow
-                    label={doc.type === 'quote' ? 'Total estimate' : 'Amount due'}
-                    value={formatMoney(totals.grandTotal)}
-                    strong
-                  />
-                </div>
-              </dl>
+          {doc.notes && (
+            <div className="mt-7">
+              <p className="gp-label">Notes</p>
+              <p className="text-sm gp-title mt-1" style={{ whiteSpace: 'pre-wrap' }}>{doc.notes}</p>
             </div>
-
-            {/* The figure the customer owes is recalculated from the line
-                items, which is why it can differ from the stored column on
-                documents raised before the VAT fix. Said plainly rather than
-                leaving two numbers unexplained. */}
-            {Math.abs((Number(doc.total) || 0) - totals.grandTotal) > 0.01 && (
-              <p className="no-print text-xs gp-muted mt-3">
-                Stored total was {formatMoney(Number(doc.total) || 0)}. The figure
-                above is recalculated from the line items and matches the PDF the
-                customer received.
-              </p>
-            )}
-          </>
-        )}
-
-        {doc.notes && (
-          <div className="mt-7">
-            <p className="gp-label">Notes</p>
-            <p className="text-sm gp-title mt-1" style={{ whiteSpace: 'pre-wrap' }}>{doc.notes}</p>
-          </div>
-        )}
-
-        {!gasForm && (settings.invoiceTerms || settings.quoteTerms) && (
-          <p className="text-xs gp-muted mt-7 text-center">
-            {doc.type === 'quote' ? settings.quoteTerms : settings.invoiceTerms}
-          </p>
-        )}
-      </div>
+          )}
+        </div>
+      ) : (
+        /* The app's own template, rendered in an iframe.
+           srcDoc rather than innerHTML because the template ships a complete
+           document with its own <style> — injecting that into the portal would
+           let the two stylesheets fight, and the whole point is that this looks
+           exactly like the app's output and nothing else. */
+        <iframe
+          ref={frameRef}
+          title="Document"
+          srcDoc={invoiceHtml}
+          style={{
+            width: '100%',
+            height: frameHeight,
+            border: '1px solid var(--gp-divider)',
+            borderRadius: 14,
+            background: '#fff',
+          }}
+          onLoad={fitFrame}
+        />
+      )}
 
       {gasForm && (
         <p className="no-print text-xs gp-muted mt-3">
@@ -281,6 +271,65 @@ export default function DocumentView() {
         }
       `}</style>
     </div>
+  );
+}
+
+/**
+ * Header for a gas certificate.
+ *
+ * Invoices and quotes use the app's own template verbatim; the seven gas form
+ * generators are a larger port, so certificates still render here. This gives
+ * them the same company block the app's PDFs lead with, so the two are at
+ * least recognisably the same product.
+ */
+function GasFormHeader({ doc, company, logoUrl, settings, profileId }) {
+  const userDetails = settings?.userDetailsById?.[profileId] ?? {};
+  const docDate = doc.issue_date || doc.date || fmtDate(doc.created_at);
+
+  return (
+    <>
+      <div className="flex flex-wrap justify-between gap-6">
+        <div style={{ flex: 1, minWidth: 220 }}>
+          {logoUrl
+            ? <img src={logoUrl} alt="" style={{ maxHeight: 56, maxWidth: 200, objectFit: 'contain' }} />
+            : <p className="gp-title" style={{ fontSize: 20, fontWeight: 800 }}>{company?.name ?? 'Your Company'}</p>}
+          <div className="text-xs gp-muted mt-2" style={{ lineHeight: 1.6 }}>
+            {company?.address && <div>{String(company.address).replace(/\n/g, ', ')}</div>}
+            {company?.phone && <div>{company.phone}</div>}
+            {company?.email && <div>{company.email}</div>}
+            {userDetails.gasSafeRegisterNumber && (
+              <div className="mt-1">
+                <span className="gp-title" style={{ fontWeight: 600 }}>Gas Safe Reg: </span>
+                {userDetails.gasSafeRegisterNumber}
+              </div>
+            )}
+            {userDetails.gasLicenceNumber && (
+              <div>
+                <span className="gp-title" style={{ fontWeight: 600 }}>Licence No: </span>
+                {userDetails.gasLicenceNumber}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div style={{ textAlign: 'right', minWidth: 200 }}>
+          <p className="gp-title" style={{ fontSize: 24, fontWeight: 800, letterSpacing: '-0.02em' }}>
+            {documentLabel(doc).toUpperCase()}
+          </p>
+          <dl className="text-xs mt-2" style={{ lineHeight: 1.8 }}>
+            <MetaRow label="Number" value={`#${String(doc.number ?? '').padStart(4, '0')}`} />
+            <MetaRow label="Issued" value={docDate} />
+            {doc.expiry_date && <MetaRow label="Next due" value={doc.expiry_date} />}
+            {doc.reference && <MetaRow label="Reference" value={doc.reference} />}
+          </dl>
+        </div>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2 mt-7">
+        <AddressBox title="Landlord / Client" snap={doc.customer_snapshot} />
+        <AddressBox title="Property" addr={doc.job_address} fallback={doc.customer_snapshot} />
+      </div>
+    </>
   );
 }
 

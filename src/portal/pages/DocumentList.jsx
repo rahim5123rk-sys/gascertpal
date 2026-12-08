@@ -7,7 +7,7 @@ import {
   formatMoney,
   isGasForm,
   matchesSearch,
-  resolveDocumentTotal,
+  resolveDocumentGrandTotal,
   siteAddressLine,
 } from '../lib/documents';
 
@@ -98,8 +98,8 @@ export default function DocumentList({ mode }) {
         av = a.customer_snapshot?.name ?? '';
         bv = b.customer_snapshot?.name ?? '';
       } else if (key === 'total') {
-        av = resolveDocumentTotal(a);
-        bv = resolveDocumentTotal(b);
+        av = resolveDocumentGrandTotal(a);
+        bv = resolveDocumentGrandTotal(b);
       } else if (key === 'kind') {
         av = documentLabel(a);
         bv = documentLabel(b);
@@ -120,7 +120,7 @@ export default function DocumentList({ mode }) {
     if (!isBilling) return null;
     return visible
       .filter(r => documentKind(r) === 'invoice' && String(r.status).toLowerCase() !== 'paid')
-      .reduce((sum, r) => sum + resolveDocumentTotal(r), 0);
+      .reduce((sum, r) => sum + resolveDocumentGrandTotal(r), 0);
   }, [visible, isBilling]);
 
   function toggleSort(key) {
@@ -241,7 +241,7 @@ export default function DocumentList({ mode }) {
                   <td><span className="gp-pill">{doc.status ?? '—'}</span></td>
                   {isBilling && (
                     <td className="gp-num" style={{ textAlign: 'right' }}>
-                      {formatMoney(resolveDocumentTotal(doc))}
+                      {formatMoney(resolveDocumentGrandTotal(doc))}
                     </td>
                   )}
                   <td className="gp-num">{fmtDate(doc.created_at)}</td>

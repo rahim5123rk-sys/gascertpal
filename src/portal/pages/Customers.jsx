@@ -6,7 +6,7 @@ import {
   formatMoney,
   isGasForm,
   matchesSearch,
-  resolveDocumentTotal,
+  resolveDocumentGrandTotal,
 } from '../lib/documents';
 
 /**
@@ -94,7 +94,7 @@ export default function Customers() {
       jobs: jobs.filter(j => j.customer_id === selected.id),
       billed: mine
         .filter(d => !isGasForm(d))
-        .reduce((sum, d) => sum + resolveDocumentTotal(d), 0),
+        .reduce((sum, d) => sum + resolveDocumentGrandTotal(d), 0),
     };
   }, [selected, docs, jobs]);
 
@@ -201,7 +201,7 @@ export default function Customers() {
                           <td className="gp-title">{documentLabel(d)}</td>
                           <td><span className="gp-pill">{d.status ?? '—'}</span></td>
                           <td className="gp-num" style={{ textAlign: 'right' }}>
-                            {isGasForm(d) ? '—' : formatMoney(resolveDocumentTotal(d))}
+                            {isGasForm(d) ? '—' : formatMoney(resolveDocumentGrandTotal(d))}
                           </td>
                           <td className="gp-num">{fmtDate(d.created_at)}</td>
                         </tr>
