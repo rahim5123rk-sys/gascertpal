@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useOutletContext } from 'react-router-dom';
+import { Link, useNavigate, useOutletContext } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import {
   documentKind,
@@ -25,6 +25,7 @@ const SELECT =
  */
 export default function DocumentList({ mode }) {
   const { profile } = useOutletContext() ?? {};
+  const navigate = useNavigate();
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -221,9 +222,18 @@ export default function DocumentList({ mode }) {
                 </tr>
               )}
               {visible.map(doc => (
-                <tr key={doc.id}>
+                <tr
+                  key={doc.id}
+                  onClick={() => navigate(`/app/documents/${doc.id}`)}
+                  style={{ cursor: 'pointer' }}
+                >
                   <td style={{ fontFamily: 'ui-monospace, monospace', fontSize: 12.5 }}>
-                    {doc.reference ?? '—'}
+                    <Link
+                      to={`/app/documents/${doc.id}`}
+                      onClick={e => e.stopPropagation()}
+                    >
+                      {doc.reference ?? 'Open'}
+                    </Link>
                   </td>
                   <td className="gp-title" style={{ fontWeight: 600 }}>{documentLabel(doc)}</td>
                   <td>{doc.customer_snapshot?.name ?? '—'}</td>

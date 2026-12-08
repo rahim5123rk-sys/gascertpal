@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useOutletContext } from 'react-router-dom';
+import { useNavigate, useOutletContext } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import {
   documentLabel,
@@ -19,6 +19,7 @@ import {
  */
 export default function Customers() {
   const { profile } = useOutletContext() ?? {};
+  const navigate = useNavigate();
   const [customers, setCustomers] = useState([]);
   const [docs, setDocs] = useState([]);
   const [jobs, setJobs] = useState([]);
@@ -189,8 +190,14 @@ export default function Customers() {
                     </thead>
                     <tbody>
                       {forCustomer.docs.map(d => (
-                        <tr key={d.id}>
-                          <td style={{ fontFamily: 'ui-monospace, monospace', fontSize: 12.5 }}>{d.reference ?? '—'}</td>
+                        <tr
+                          key={d.id}
+                          onClick={() => navigate(`/app/documents/${d.id}`)}
+                          style={{ cursor: 'pointer' }}
+                        >
+                          <td style={{ fontFamily: 'ui-monospace, monospace', fontSize: 12.5 }}>
+                            {d.reference ?? 'Open'}
+                          </td>
                           <td className="gp-title">{documentLabel(d)}</td>
                           <td><span className="gp-pill">{d.status ?? '—'}</span></td>
                           <td className="gp-num" style={{ textAlign: 'right' }}>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useOutletContext } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
+import { resolveLogoUrl } from './lib/companyLogo';
 
 /**
  * The portal frame.
@@ -19,11 +20,13 @@ const SECTIONS = [
   { to: '/app/documents', label: 'Certificates', hint: 'Gas records and reports' },
   { to: '/app/invoices', label: 'Invoices & quotes', hint: 'Raise and send' },
   { to: '/app/customers', label: 'Customers', hint: 'Your address book' },
+  { to: '/app/team', label: 'Team & billing', hint: 'Worker seats and invoices' },
 ];
 
 export default function PortalShell() {
   const context = useOutletContext();
   const [company, setCompany] = useState(null);
+  const [companyLogo, setCompanyLogo] = useState(null);
   const [navOpen, setNavOpen] = useState(false);
   const profile = context?.profile ?? null;
 
@@ -32,10 +35,15 @@ export default function PortalShell() {
     let cancelled = false;
     supabase
       .from('companies')
-      .select('name')
+      .select('name, logo_url')
       .eq('id', profile.company_id)
       .maybeSingle()
-      .then(({ data }) => { if (!cancelled) setCompany(data?.name ?? null); });
+      .then(async ({ data }) => {
+        if (cancelled) return;
+        setCompany(data?.name ?? null);
+        const url = await resolveLogoUrl(data?.logo_url);
+        if (!cancelled) setCompanyLogo(url);
+      });
     return () => { cancelled = true; };
   }, [profile?.company_id]);
 
@@ -49,7 +57,7 @@ export default function PortalShell() {
           className="lg:hidden flex items-center justify-between px-4 py-3"
           style={{ borderBottom: '1px solid var(--gp-divider)' }}
         >
-          <span className="font-semibold gp-title">GasPilot</span>
+          <img src="/logowebsite.png" alt="GasPilot" style={{ height: 24, width: 'auto', objectFit: 'contain' }} />
           <button
             className="gp-btn gp-btn-ghost"
             style={{ padding: '6px 12px', fontSize: 14 }}
@@ -66,9 +74,30 @@ export default function PortalShell() {
         >
           <div className="p-4 lg:sticky lg:top-0 lg:h-screen flex flex-col">
             <div className="hidden lg:block px-2 mb-6">
-              <p className="font-semibold gp-title">GasPilot</p>
-              {company && (
-                <p className="text-xs gp-muted truncate" title={company}>{company}</p>
+              <img
+                src="/logowebsite.png"
+                alt="GasPilot"
+                style={{ height: 26, width: 'auto', objectFit: 'contain' }}
+              />
+              {/* The engineer's own branding, under ours. Their logo is what
+                  goes on the documents their customers see, so showing it here
+                  makes the portal feel like their business rather than ours. */}
+              {(companyLogo || company) && (
+                <div
+                  className="flex items-center gap-2 mt-3 pt-3"
+                  style={{ borderTop: '1px solid var(--gp-divider)' }}
+                >
+                  {companyLogo && (
+                    <img
+                      src={companyLogo}
+                      alt=""
+                      style={{ height: 22, maxWidth: 70, objectFit: 'contain' }}
+                    />
+                  )}
+                  {company && (
+                    <p className="text-xs gp-muted truncate" title={company}>{company}</p>
+                  )}
+                </div>
               )}
             </div>
 
@@ -97,22 +126,6 @@ export default function PortalShell() {
                 </NavLink>
               ))}
             </nav>
-
-            {/* Team and billing stay on their existing page rather than being
-                rebuilt here. It used to be what the site's "Sign in" button
-                pointed at, which made worker seats the front door for every
-                customer; now it is one item inside the portal, where it
-                belongs. */}
-            <a
-              href="/team"
-              className="block rounded-lg px-3 py-2 mt-1 text-sm gp-muted"
-              style={{ textDecoration: 'none' }}
-            >
-              <span className="block">Team &amp; billing</span>
-              <span className="block text-[11px] gp-muted mt-0.5 leading-tight">
-                Worker seats and invoices
-              </span>
-            </a>
 
             <div
               className="mt-auto pt-5"

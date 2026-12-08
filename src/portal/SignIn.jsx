@@ -55,6 +55,13 @@ export default function SignIn() {
   return (
     <div className="gp-portal flex items-center justify-center p-6">
       <div className="w-full max-w-sm">
+        <div className="flex justify-center mb-5">
+          <img
+            src="/logowebsite.png"
+            alt="GasPilot"
+            style={{ height: 30, width: 'auto', objectFit: 'contain' }}
+          />
+        </div>
         <div className="gp-card p-6">
           <h1 className="gp-h1">Sign in to GasPilot</h1>
           <p className="mt-1.5 text-sm gp-muted">
