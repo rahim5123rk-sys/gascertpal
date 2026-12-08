@@ -98,6 +98,22 @@ export default function PortalShell() {
               ))}
             </nav>
 
+            {/* Team and billing stay on their existing page rather than being
+                rebuilt here. It used to be what the site's "Sign in" button
+                pointed at, which made worker seats the front door for every
+                customer; now it is one item inside the portal, where it
+                belongs. */}
+            <a
+              href="/team"
+              className="block rounded-lg px-3 py-2 mt-1 text-sm gp-muted"
+              style={{ textDecoration: 'none' }}
+            >
+              <span className="block">Team &amp; billing</span>
+              <span className="block text-[11px] gp-muted mt-0.5 leading-tight">
+                Worker seats and invoices
+              </span>
+            </a>
+
             <div
               className="mt-auto pt-5"
               style={{ borderTop: '1px solid var(--gp-divider)' }}

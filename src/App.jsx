@@ -21,7 +21,9 @@ const PortalSignIn = lazy(() => import('./portal/SignIn'))
 const RequireAuth = lazy(() => import('./portal/RequireAuth'))
 const PortalShell = lazy(() => import('./portal/PortalShell'))
 const PortalJobs = lazy(() => import('./portal/pages/Jobs'))
-const ComingSoon = lazy(() => import('./portal/pages/ComingSoon'))
+const PortalDiary = lazy(() => import('./portal/pages/Diary'))
+const PortalDocuments = lazy(() => import('./portal/pages/DocumentList'))
+const PortalCustomers = lazy(() => import('./portal/pages/Customers'))
 
 // Simple loading indicator for suspense fallback
 const PageLoader = () => (
@@ -52,60 +54,11 @@ function App() {
         <Route path="/app/sign-in" element={<PortalSignIn />} />
         <Route path="/app" element={<RequireAuth />}>
           <Route element={<PortalShell />}>
-            <Route
-              index
-              element={
-                <ComingSoon
-                  title="Diary"
-                  blurb="A month grid of your scheduled work — the view a laptop is actually better at than a phone, where you can see a whole month at once instead of scrolling a list."
-                  nextUp={[
-                    'Month grid with jobs on their scheduled day',
-                    'Drag a job to reschedule it',
-                    'Week and day views for a busy run',
-                  ]}
-                />
-              }
-            />
+            <Route index element={<PortalDiary />} />
             <Route path="jobs" element={<PortalJobs />} />
-            <Route
-              path="documents"
-              element={
-                <ComingSoon
-                  title="Certificates"
-                  blurb="View and re-send every gas record, service record and report you have issued. Filling in the forms stays in the app, where you are standing next to the appliance."
-                  nextUp={[
-                    'Searchable list of all certificates',
-                    'Open and print any document',
-                    'Re-send to a customer',
-                  ]}
-                />
-              }
-            />
-            <Route
-              path="invoices"
-              element={
-                <ComingSoon
-                  title="Invoices & quotes"
-                  blurb="Raise invoices and quotes with a keyboard: tab between quantity and price, Enter for a new line. The arithmetic is shared with the app, so a web invoice and a phone invoice total identically."
-                  nextUp={[
-                    'Keyboard-first line-item entry',
-                    'Print or save as PDF from the same template the app uses',
-                    'Send to a customer',
-                  ]}
-                />
-              }
-            />
-            <Route
-              path="customers"
-              element={
-                <ComingSoon
-                  title="Customers"
-                  blurb="Your address book, with every job and document for each customer in one place."
-                  nextUp={[
-                    'Searchable customer list',
-                    'Everything you have raised for a customer',
-                  ]}
-                />
+            <Route path="documents" element={<PortalDocuments mode="gas" />} />
+            <Route path="invoices" element={<PortalDocuments mode="billing" />} />
+            <Route path="customers" element={<PortalCustomers />} />
               }
             />
           </Route>

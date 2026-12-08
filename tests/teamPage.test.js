@@ -10,8 +10,15 @@ test('team page uses explicit dark text styles inside white cards', async () => 
   assert.match(source, /placeholder:text-neutral-400/)
 })
 
-test('team sign-in uses login-only OTP flow and canonical web redirect', async () => {
+test('team sign-in cannot create an account', async () => {
+  // Previously this asserted shouldCreateUser:false, which was the guard on
+  // the magic-link flow. Commit 7c526c8 replaced that with email + password,
+  // so the flag is gone and the test had been failing ever since.
+  //
+  // The guarantee it protected still matters: signing in on the web must never
+  // register a new user. signInWithPassword cannot do so by design, so that is
+  // what is asserted now — and signUp must not appear on this page at all.
   const source = await readFile(filePath, 'utf8')
-  assert.match(source, /shouldCreateUser:\s*false/)
-  assert.match(source, /https:\/\/gaspilotapp\.com\/team|TEAM_WEB_URL/)
+  assert.match(source, /signInWithPassword/)
+  assert.doesNotMatch(source, /auth\.signUp/)
 })
