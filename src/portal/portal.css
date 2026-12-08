@@ -1,0 +1,200 @@
+/* ============================================================
+   Portal design tokens — taken from the app, not the marketing site.
+   Values copied from trade-flow-app/constants/theme.ts so the portal
+   reads as the same product as the phone app rather than as the
+   marketing page it happens to be hosted inside.
+
+   Scoped under .gp-portal because the surrounding site has its own
+   identity: near-black #09090b, Switzer body, Clash Display headings,
+   a white accent. All of that is correct for a landing page and wrong
+   for a work tool, so the portal overrides it inside its own subtree
+   instead of fighting the globals.
+
+   Both themes, following the system like the app does
+   (app.json userInterfaceStyle: automatic).
+   ============================================================ */
+
+.gp-portal {
+  /* Light — the app's primary look */
+  --gp-base: #F8F9FA;        /* page background (cool light grey) */
+  --gp-card: #FFFFFF;
+  --gp-elevated: #F1F5F9;    /* slate-100 */
+  --gp-divider: #E2E8F0;     /* slate-200, hairlines */
+  --gp-border: #CBD5E1;      /* slate-300, inputs and cards */
+  --gp-title: #0F172A;       /* slate-900 */
+  --gp-body: #334155;        /* slate-700 */
+  --gp-muted: #64748B;       /* slate-500, labels */
+  --gp-placeholder: #94A3B8;
+  --gp-primary: #1D4ED8;     /* blue-700 */
+  --gp-accent: #2563EB;      /* blue-600 */
+  --gp-primary-wash: #EFF4FE;
+  --gp-success: #067647;
+  --gp-warning: #B54708;
+  --gp-danger: #B42318;
+  --gp-shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 4px 12px rgba(15, 23, 42, .06);
+
+  /* System stack, as the app uses — not the site's display faces. */
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  letter-spacing: normal;
+  line-height: 1.5;
+  font-weight: 400;
+
+  background: var(--gp-base);
+  color: var(--gp-body);
+  min-height: 100vh;
+}
+
+@media (prefers-color-scheme: dark) {
+  .gp-portal:not([data-gp-theme="light"]) {
+    /* Dark — the app's Apple-system greys, and note the accent becomes
+       white rather than blue, which is what DarkUI does. */
+    --gp-base: #000000;
+    --gp-card: #1C1C1E;
+    --gp-elevated: #2C2C2E;
+    --gp-divider: rgba(255, 255, 255, .08);
+    --gp-border: #3A3A3C;
+    --gp-title: #FFFFFF;
+    --gp-body: #E5E5EA;
+    --gp-muted: #8E8E93;
+    --gp-placeholder: #636366;
+    --gp-primary: #FFFFFF;
+    --gp-accent: #FFFFFF;
+    --gp-primary-wash: rgba(255, 255, 255, .08);
+    --gp-success: #6BD9A1;
+    --gp-warning: #FDB022;
+    --gp-danger: #FF9D93;
+    --gp-shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 4px 12px rgba(0, 0, 0, .28);
+  }
+}
+
+.gp-portal[data-gp-theme="dark"] {
+  --gp-base: #000000;
+  --gp-card: #1C1C1E;
+  --gp-elevated: #2C2C2E;
+  --gp-divider: rgba(255, 255, 255, .08);
+  --gp-border: #3A3A3C;
+  --gp-title: #FFFFFF;
+  --gp-body: #E5E5EA;
+  --gp-muted: #8E8E93;
+  --gp-placeholder: #636366;
+  --gp-primary: #FFFFFF;
+  --gp-accent: #FFFFFF;
+  --gp-primary-wash: rgba(255, 255, 255, .08);
+  --gp-success: #6BD9A1;
+  --gp-warning: #FDB022;
+  --gp-danger: #FF9D93;
+  --gp-shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 4px 12px rgba(0, 0, 0, .28);
+}
+
+/* ── Primitives ──────────────────────────────────────────── */
+
+.gp-card {
+  background: var(--gp-card);
+  border: 1px solid var(--gp-divider);
+  border-radius: 14px;
+  box-shadow: var(--gp-shadow);
+}
+
+.gp-title { color: var(--gp-title); }
+.gp-muted { color: var(--gp-muted); }
+
+.gp-h1 {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--gp-title);
+}
+
+.gp-label {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--gp-muted);
+}
+
+.gp-input {
+  width: 100%;
+  background: var(--gp-card);
+  border: 1px solid var(--gp-border);
+  border-radius: 12px;
+  padding: 11px 14px;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--gp-title);
+}
+.gp-input::placeholder { color: var(--gp-placeholder); }
+.gp-input:focus-visible {
+  outline: 2px solid var(--gp-accent);
+  outline-offset: 1px;
+}
+
+.gp-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 12px;
+  padding: 11px 18px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: filter .12s ease, background-color .12s ease;
+}
+.gp-btn:disabled { opacity: .5; cursor: not-allowed; }
+
+.gp-btn-primary {
+  background: var(--gp-primary);
+  color: var(--gp-card);
+}
+.gp-btn-primary:hover:not(:disabled) { filter: brightness(1.08); }
+
+.gp-btn-ghost {
+  background: transparent;
+  border-color: var(--gp-border);
+  color: var(--gp-title);
+}
+.gp-btn-ghost:hover:not(:disabled) { background: var(--gp-elevated); }
+
+/* Tabular figures wherever money or counts line up in a column. */
+.gp-num { font-variant-numeric: tabular-nums; }
+
+/* Status pills — state carried by shape and label, not hue alone. */
+.gp-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: 999px;
+  padding: 2px 9px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  border: 1px solid var(--gp-divider);
+  background: var(--gp-elevated);
+  color: var(--gp-body);
+  white-space: nowrap;
+}
+
+/* Desktop data tables. The portal exists because a laptop is better than
+   a phone for this, so rows are dense and columns are wide. */
+.gp-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.gp-table th {
+  text-align: left;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--gp-muted);
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--gp-divider);
+  white-space: nowrap;
+}
+.gp-table td {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--gp-divider);
+  color: var(--gp-body);
+}
+.gp-table tbody tr:last-child td { border-bottom: 0; }
+.gp-table tbody tr:hover { background: var(--gp-elevated); }
+.gp-table a { color: var(--gp-accent); text-decoration: none; }
+.gp-table a:hover { text-decoration: underline; }
