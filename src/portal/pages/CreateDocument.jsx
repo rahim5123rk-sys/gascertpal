@@ -21,8 +21,11 @@ import EmailDocumentModal from '../EmailDocumentModal';
 const BLANK_LINE = { description: '', quantity: 1, unitPrice: 0, vatPercent: 0 };
 
 export default function CreateDocument() {
-  const { kind } = useParams(); // 'invoice' | 'quote'
-  const isQuote = kind === 'quote';
+  const { kind, id: editId } = useParams();
+  const isEditing = !!editId;
+  // When editing, the kind comes from the row rather than the URL.
+  const [loadedType, setLoadedType] = useState(null);
+  const isQuote = (loadedType ?? kind) === 'quote';
   const { profile } = useOutletContext() ?? {};
   const navigate = useNavigate();
 
@@ -41,14 +44,59 @@ export default function CreateDocument() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   const [saved, setSaved] = useState(null);
+  const [loadingDoc, setLoadingDoc] = useState(isEditing);
+  const [originalStatus, setOriginalStatus] = useState(null);
 
   const descRefs = useRef([]);
+
+  useEffect(() => {
+    if (!editId) return;
+    let cancelled = false;
+    (async () => {
+      setLoadingDoc(true);
+      try {
+        const { data, error: qErr } = await supabase
+          .from('documents')
+          .select('id, type, reference, status, issue_date, date, expiry_date, items, discount_percent, notes, payment_info, customer_id')
+          .eq('id', editId)
+          .maybeSingle();
+        if (qErr) throw qErr;
+        if (!data) throw new Error('That document could not be found.');
+        if (cancelled) return;
+
+        setLoadedType(data.type);
+        setReference(data.reference ?? '');
+        setOriginalStatus(data.status ?? null);
+        setIssueDate(data.issue_date || data.date || formatHumanDate(new Date()));
+        setDueDate(data.expiry_date || '');
+        setItems(Array.isArray(data.items) && data.items.length
+          ? data.items.map(i => ({
+            description: i.description ?? '',
+            quantity: i.quantity ?? 1,
+            unitPrice: i.unitPrice ?? 0,
+            vatPercent: i.vatPercent ?? 0,
+          }))
+          : [{ ...BLANK_LINE }]);
+        setDiscountPercent(String(data.discount_percent ?? 0));
+        setNotes(data.notes ?? '');
+        // payment_info holds the instructions text for billing documents.
+        setPaymentInfo(data.payment_info ?? '');
+        setCustomerId(data.customer_id ?? '');
+      } catch (e) {
+        if (!cancelled) setError(e?.message ?? 'Could not load the document');
+      } finally {
+        if (!cancelled) setLoadingDoc(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [editId]);
 
   // A preview reference without reserving it. The real one is reserved at save
   // time, exactly as the app does — reserving on page load would burn a number
   // every time someone opened the form and wandered off.
   useEffect(() => {
-    if (!profile?.company_id) return;
+    // An existing document keeps its own reference.
+    if (!profile?.company_id || isEditing) return;
     let cancelled = false;
     (async () => {
       const rpc = isQuote ? 'get_next_quote_reference' : 'get_next_invoice_reference';
@@ -56,7 +104,7 @@ export default function CreateDocument() {
       if (!cancelled && typeof data === 'string') setReference(data);
     })();
     return () => { cancelled = true; };
-  }, [profile?.company_id, isQuote]);
+  }, [profile?.company_id, isQuote, isEditing]);
 
   useEffect(() => {
     if (!profile?.company_id) return;
@@ -86,7 +134,8 @@ export default function CreateDocument() {
       const settings = data?.settings ?? {};
       setCompanySettings(settings);
       setCompany(data ?? null);
-      if (settings.invoiceNotes) setPaymentInfo(settings.invoiceNotes);
+      // Only as a default for a new document — never over what is stored.
+      if (settings.invoiceNotes && !isEditing) setPaymentInfo(settings.invoiceNotes);
       const url = await resolveLogoUrl(data?.logo_url);
       if (!cancelled) setLogoUrl(url);
     })();
@@ -207,15 +256,17 @@ export default function CreateDocument() {
     setSaving(true);
     setError(null);
     try {
-      // Reserve the real reference now. If it fails, fall back to the preview
-      // rather than losing the document — a duplicate number is recoverable,
-      // a lost invoice is not.
+      // Reserve the real reference now, for a new document only. If it fails,
+      // fall back to the preview rather than losing the document — a duplicate
+      // number is recoverable, a lost invoice is not.
       let finalRef = reference;
-      try {
-        const rpc = isQuote ? 'get_next_quote_reference' : 'get_next_invoice_reference';
-        const { data } = await supabase.rpc(rpc, { reserve: true, p_company_id: profile.company_id });
-        if (typeof data === 'string') finalRef = data;
-      } catch { /* keep the preview */ }
+      if (!isEditing) {
+        try {
+          const rpc = isQuote ? 'get_next_quote_reference' : 'get_next_invoice_reference';
+          const { data } = await supabase.rpc(rpc, { reserve: true, p_company_id: profile.company_id });
+          if (typeof data === 'string') finalRef = data;
+        } catch { /* keep the preview */ }
+      }
 
       const snapshot = buildSnapshot(customer);
       const numeric = items
@@ -237,7 +288,10 @@ export default function CreateDocument() {
         reference: finalRef,
         expiry_date: dueDate || null,
         issue_date: issueDate || null,
-        status,
+        // An existing document keeps the status it had unless this save is
+        // explicitly setting one — marking an invoice Unpaid again because
+        // someone fixed a typo would undo a payment record.
+        status: isEditing ? (status ?? originalStatus) : status,
         customer_id: customerId || null,
         customer_snapshot: snapshot,
         job_id: null,
@@ -261,11 +315,11 @@ export default function CreateDocument() {
         sync_to_xero: false,
       };
 
-      const { data, error: insErr } = await supabase
-        .from('documents')
-        .insert(payload)
-        .select('id, reference')
-        .single();
+      const write = isEditing
+        ? supabase.from('documents').update(payload).eq('id', editId).select('id, reference').single()
+        : supabase.from('documents').insert(payload).select('id, reference').single();
+
+      const { data, error: insErr } = await write;
       if (insErr) throw insErr;
 
       setSaved(data);
@@ -343,9 +397,13 @@ export default function CreateDocument() {
     <div className="p-6 max-w-[1200px] mx-auto">
       <div className="flex flex-wrap items-end justify-between gap-3 mb-5">
         <div>
-          <h1 className="gp-h1">New {isQuote ? 'quote' : 'invoice'}</h1>
+          <h1 className="gp-h1">
+            {isEditing ? `Edit ${reference || (isQuote ? 'quote' : 'invoice')}` : `New ${isQuote ? 'quote' : 'invoice'}`}
+          </h1>
           <p className="text-sm gp-muted mt-0.5">
-            {reference ? `Will be ${reference}` : 'Reserving a reference…'}
+            {isEditing
+              ? (loadingDoc ? 'Loading…' : originalStatus ?? '')
+              : (reference ? `Will be ${reference}` : 'Reserving a reference…')}
           </p>
         </div>
         <button className="gp-btn gp-btn-ghost" onClick={() => navigate('/app/invoices')}>
@@ -564,7 +622,11 @@ export default function CreateDocument() {
               disabled={!canSave}
               onClick={() => save(isQuote ? 'Sent' : 'Unpaid')}
             >
-              {saving ? 'Saving…' : `Save ${isQuote ? 'quote' : 'invoice'}`}
+              {saving
+                ? 'Saving…'
+                : isEditing
+                  ? 'Save changes'
+                  : `Save ${isQuote ? 'quote' : 'invoice'}`}
             </button>
             <button
               className="gp-btn gp-btn-ghost w-full"
@@ -586,9 +648,9 @@ export default function CreateDocument() {
                 className="gp-btn gp-btn-ghost"
                 style={{ flex: 1 }}
                 disabled={!canSave}
-                onClick={() => save('Draft')}
+                onClick={() => save(isEditing ? null : 'Draft')}
               >
-                Draft
+                {isEditing ? 'Save only' : 'Draft'}
               </button>
             </div>
           </div>

@@ -255,6 +255,14 @@ export default function DocumentView() {
         </div>
         <div className="flex items-center gap-2">
           <span className="gp-pill">{doc.status ?? '—'}</span>
+          {!gasForm && (
+            <button
+              className="gp-btn gp-btn-ghost"
+              onClick={() => navigate(`/app/edit/${doc.id}`)}
+            >
+              Edit
+            </button>
+          )}
           <button className="gp-btn gp-btn-ghost" onClick={() => setEmailing(true)}>
             Send to customer
           </button>

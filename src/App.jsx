@@ -63,6 +63,7 @@ function App() {
             <Route path="invoices" element={<PortalDocuments mode="billing" />} />
             <Route path="customers" element={<PortalCustomers />} />
             <Route path="new/:kind" element={<PortalCreate />} />
+            <Route path="edit/:id" element={<PortalCreate />} />
             <Route path="documents/:id" element={<PortalView />} />
             <Route path="team" element={<PortalTeam />} />
               }

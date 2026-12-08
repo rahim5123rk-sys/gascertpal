@@ -27,6 +27,11 @@ export default function Diary() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [selected, setSelected] = useState(null);
+  // Native HTML5 drag rather than a library: a month grid needs one drag type
+  // and nothing a library adds would be used.
+  const [dragging, setDragging] = useState(null);
+  const [dropTarget, setDropTarget] = useState(null);
+  const [saving, setSaving] = useState(false);
 
   // Fetch the visible grid's full span, not just the month: the grid shows
   // trailing days from the previous month and leading days from the next, and
@@ -89,6 +94,44 @@ export default function Diary() {
   const todayKey = dayKey(new Date());
   const monthLabel = cursor.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
 
+  /**
+   * Move a job to another day.
+   *
+   * The new timestamp keeps the original time of day — an 09:00 job dragged to
+   * Thursday is 09:00 on Thursday, not midnight. scheduled_date is epoch
+   * milliseconds, so this writes a number.
+   *
+   * The grid updates first and rolls back if the write fails. Dragging that
+   * appears to do nothing is worse than dragging that visibly undoes itself.
+   */
+  async function moveJob(job, targetDate) {
+    const original = new Date(job.scheduled_date);
+    const next = new Date(targetDate);
+    next.setHours(
+      original.getHours(), original.getMinutes(),
+      original.getSeconds(), original.getMilliseconds(),
+    );
+    const ms = next.getTime();
+    if (ms === job.scheduled_date) return;
+
+    setSaving(true);
+    setError(null);
+    setJobs(list => list.map(j => (j.id === job.id ? { ...j, scheduled_date: ms } : j)));
+
+    const { error: upErr } = await supabase
+      .from('jobs')
+      .update({ scheduled_date: ms })
+      .eq('id', job.id);
+
+    if (upErr) {
+      setJobs(list => list.map(j => (j.id === job.id ? { ...j, scheduled_date: job.scheduled_date } : j)));
+      setError(/fetch|network/i.test(upErr.message ?? '')
+        ? "Couldn't reach the server, so the job hasn't moved."
+        : upErr.message ?? "Couldn't move that job.");
+    }
+    setSaving(false);
+  }
+
   function shiftMonth(delta) {
     setCursor(c => {
       const next = new Date(c);
@@ -103,7 +146,11 @@ export default function Diary() {
         <div>
           <h1 className="gp-h1">Diary</h1>
           <p className="text-sm gp-muted mt-0.5">
-            {loading ? 'Loading…' : `${jobs.length} job${jobs.length === 1 ? '' : 's'} this view`}
+            {loading
+              ? 'Loading…'
+              : saving
+                ? 'Moving…'
+                : `${jobs.length} job${jobs.length === 1 ? '' : 's'} this view · drag to reschedule`}
           </p>
         </div>
 
@@ -145,9 +192,23 @@ export default function Diary() {
             return (
               <div
                 key={key}
+                onDragOver={e => {
+                  if (!dragging) return;
+                  e.preventDefault();          // without this the drop never fires
+                  setDropTarget(key);
+                }}
+                onDragLeave={() => setDropTarget(t => (t === key ? null : t))}
+                onDrop={e => {
+                  e.preventDefault();
+                  setDropTarget(null);
+                  if (dragging) moveJob(dragging, date);
+                  setDragging(null);
+                }}
                 style={{
                   minHeight: 118,
                   padding: 8,
+                  outline: dropTarget === key ? '2px solid var(--gp-accent)' : 'none',
+                  outlineOffset: '-2px',
                   borderRight: (i + 1) % 7 === 0 ? 'none' : '1px solid var(--gp-divider)',
                   borderBottom: '1px solid var(--gp-divider)',
                   // Days outside the month stay visible but recede, so the
@@ -180,6 +241,14 @@ export default function Diary() {
                   {dayJobs.slice(0, 3).map(job => (
                     <button
                       key={job.id}
+                      draggable
+                      onDragStart={e => {
+                        setDragging(job);
+                        // Firefox will not start a drag without data set.
+                        e.dataTransfer.setData('text/plain', job.id);
+                        e.dataTransfer.effectAllowed = 'move';
+                      }}
+                      onDragEnd={() => { setDragging(null); setDropTarget(null); }}
                       onClick={() => setSelected(job)}
                       title={`${job.title ?? 'Untitled'} — ${job.customer_snapshot?.name ?? ''}`}
                       style={{
@@ -193,7 +262,8 @@ export default function Diary() {
                         background: 'var(--gp-primary-wash)',
                         color: 'var(--gp-title)',
                         borderLeft: `2px solid ${STATUS_TONE[String(job.status ?? '').toLowerCase()] ?? 'var(--gp-accent)'}`,
-                        cursor: 'pointer',
+                        cursor: dragging?.id === job.id ? 'grabbing' : 'grab',
+                        opacity: dragging?.id === job.id ? 0.4 : 1,
                         overflow: 'hidden',
                         whiteSpace: 'nowrap',
                         textOverflow: 'ellipsis',
