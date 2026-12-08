@@ -8,6 +8,8 @@ import {
   isGasForm,
 } from '../lib/documents';
 import { resolveLogoUrl } from '../lib/companyLogo';
+import EmailDocumentModal from '../EmailDocumentModal';
+import { buildDocumentHtml } from '../appTemplate/invoiceHtml.ts';
 
 /**
  * Open a saved document and read it — or print it.
@@ -37,6 +39,10 @@ export default function DocumentView() {
   const [logoUrl, setLogoUrl] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [emailing, setEmailing] = useState(false);
+  const frameRef = useRef(null);
+  // ~A4 until the frame reports its real content height.
+  const [frameHeight, setFrameHeight] = useState(1120);
 
   useEffect(() => {
     let cancelled = false;
@@ -207,6 +213,9 @@ export default function DocumentView() {
         </div>
         <div className="flex items-center gap-2">
           <span className="gp-pill">{doc.status ?? '—'}</span>
+          <button className="gp-btn gp-btn-ghost" onClick={() => setEmailing(true)}>
+            Send to customer
+          </button>
           <button
             className="gp-btn gp-btn-primary"
             onClick={gasForm ? () => window.print() : printDocument}
@@ -253,6 +262,16 @@ export default function DocumentView() {
           This is the stored record. For the official typeset certificate, open
           this document in the app and share its PDF.
         </p>
+      )}
+
+      {emailing && (
+        <EmailDocumentModal
+          doc={doc}
+          company={company}
+          logoUrl={logoUrl}
+          total={gasForm ? null : totals.grandTotal}
+          onClose={() => setEmailing(false)}
+        />
       )}
 
       {/* Printing drops the portal entirely and leaves the sheet. */}

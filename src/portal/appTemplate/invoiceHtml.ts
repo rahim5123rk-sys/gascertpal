@@ -17,12 +17,16 @@
 // and computeDocumentTotals, all copied beside it. Nothing here touches React
 // Native, expo-print or Supabase.
 //
+// One mechanical adaptation: import specifiers carry their .ts extension, so
+// the file runs under Node's native type stripping in the tests as well as
+// through Vite. Nothing else is changed.
+//
 // When the app's template changes, re-copy this file.
 // ============================================================
 
-import { escapeHtml } from './escapeHtml';
-import { hasRichMarkup, richTextToPlain, sanitizeRichText } from './sanitizeRichText';
-import { computeDocumentTotals } from './documentTotals';
+import { escapeHtml } from './escapeHtml.ts';
+import { hasRichMarkup, richTextToPlain, sanitizeRichText } from './sanitizeRichText.ts';
+import { computeDocumentTotals } from './documentTotals.ts';
 
 export type DocumentType = 'invoice' | 'quote';
 
