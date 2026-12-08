@@ -253,12 +253,6 @@ export default function DocumentList({ mode }) {
         </div>
       </div>
 
-      {isBilling && (
-        <p className="text-xs gp-muted mt-3">
-          Totals are recalculated from each document's line items, so they match
-          the PDF the customer received.
-        </p>
-      )}
     </div>
   );
 }

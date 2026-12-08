@@ -302,13 +302,6 @@ export default function DocumentView() {
         />
       )}
 
-      {gasForm && (
-        <p className="no-print text-xs gp-muted mt-3">
-          {gasHtml
-            ? 'This is the app\'s own certificate template. The Gas Safe roundel is omitted here — it ships as a bundled image in the app.'
-            : 'No template matched this record, so the stored fields are shown instead. Open it in the app for the typeset certificate.'}
-        </p>
-      )}
 
       {emailing && (
         <EmailDocumentModal

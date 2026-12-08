@@ -135,12 +135,6 @@ export default function EmailDocumentModal({ doc, company, logoUrl, total, onClo
               </div>
             </div>
 
-            {/* Said plainly rather than letting them wonder where the PDF is. */}
-            <p className="text-xs gp-muted mt-3">
-              The details go in the email itself — reference, property, dates and
-              the amount. To attach the PDF, open this document in the app and
-              send it from there.
-            </p>
 
             {error && (
               <p className="text-sm mt-3" style={{ color: 'var(--gp-danger)' }}>{error}</p>

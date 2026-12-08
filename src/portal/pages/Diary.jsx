@@ -266,9 +266,6 @@ function DayPanel({ selected, onClose }) {
           ))}
         </div>
 
-        <p className="text-xs gp-muted mt-4">
-          Rescheduling by dragging comes next. For now, change a job in the app.
-        </p>
       </div>
     </div>
   );

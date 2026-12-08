@@ -221,11 +221,6 @@ export default function Jobs() {
         </div>
       </div>
 
-      {rows.length >= 500 && (
-        <p className="text-xs gp-muted mt-3">
-          Showing the 500 most recent jobs. Paging comes with the next build.
-        </p>
-      )}
     </div>
   );
 }

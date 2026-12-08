@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useOutletContext, useParams } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import { computeDocumentTotals, formatMoney } from '../lib/documents';
+import { buildDocumentHtml } from '../appTemplate/invoiceHtml.ts';
+import EmailDocumentModal from '../EmailDocumentModal';
 
 /**
  * Raise an invoice or a quote, built for a keyboard.
@@ -76,11 +78,17 @@ export default function CreateDocument() {
     let cancelled = false;
     (async () => {
       const { data } = await supabase
-        .from('companies').select('settings').eq('id', profile.company_id).maybeSingle();
+        .from('companies')
+        .select('name, email, phone, address, logo_url, settings')
+        .eq('id', profile.company_id)
+        .maybeSingle();
       if (cancelled) return;
       const settings = data?.settings ?? {};
       setCompanySettings(settings);
+      setCompany(data ?? null);
       if (settings.invoiceNotes) setPaymentInfo(settings.invoiceNotes);
+      const url = await resolveLogoUrl(data?.logo_url);
+      if (!cancelled) setLogoUrl(url);
     })();
     return () => { cancelled = true; };
   }, [profile?.company_id]);
@@ -94,6 +102,65 @@ export default function CreateDocument() {
     () => computeDocumentTotals({ items, discountPercent }),
     [items, discountPercent],
   );
+
+  /** The document as it stands, in the app's own template. */
+  const previewHtml = useMemo(() => {
+    const numeric = items
+      .filter(i => String(i.description).trim())
+      .map(i => ({
+        description: String(i.description),
+        quantity: toNumber(i.quantity),
+        unitPrice: toNumber(i.unitPrice),
+        vatPercent: toNumber(i.vatPercent),
+      }));
+    const settings = companySettings ?? {};
+    const userDetails = settings.userDetailsById?.[profile?.id] ?? {};
+    try {
+      return buildDocumentHtml(
+        {
+          type: isQuote ? 'quote' : 'invoice',
+          number: parseInt(String(reference).replace(/\D/g, ''), 10) || 1,
+          reference,
+          date: issueDate,
+          expiryDate: dueDate || issueDate,
+          status: isQuote ? 'Sent' : 'Unpaid',
+          customerName: customer?.name ?? '',
+          customerCompany: customer?.company_name ?? undefined,
+          customerAddress1: customer?.address_line_1 ?? '',
+          customerAddress2: customer?.address_line_2 ?? undefined,
+          customerCity: customer?.city ?? '',
+          customerPostcode: customer?.postal_code ?? '',
+          customerEmail: customer?.email ?? undefined,
+          customerPhone: customer?.phone ?? undefined,
+          jobAddress1: customer?.address_line_1 ?? '',
+          jobAddress2: customer?.address_line_2 ?? undefined,
+          jobCity: customer?.city ?? '',
+          jobPostcode: customer?.postal_code ?? '',
+          items: numeric,
+          discountPercent: toNumber(discountPercent),
+          partialPayment: 0,
+          notes: notes || undefined,
+          paymentInfo: paymentInfo || undefined,
+        },
+        {
+          name: company?.name || 'Your Company',
+          email: company?.email || '',
+          phone: company?.phone || '',
+          address: company?.address || '',
+          logoUrl: logoUrl || undefined,
+          signatureBase64: settings.signatureBase64 || null,
+          invoiceTerms: settings.invoiceTerms || '',
+          quoteTerms: settings.quoteTerms || '',
+          gasSafeNumber: userDetails.gasSafeRegisterNumber || '',
+          gasLicenceNumber: userDetails.gasLicenceNumber || '',
+        },
+      );
+    } catch (e) {
+      console.error('[CreateDocument] preview failed', e);
+      return '';
+    }
+  }, [items, discountPercent, notes, paymentInfo, customer, company, companySettings,
+      logoUrl, reference, issueDate, dueDate, isQuote, profile?.id]);
 
   const updateItem = useCallback((index, field, value) => {
     setItems(list => list.map((item, i) => {
@@ -135,7 +202,7 @@ export default function CreateDocument() {
     && items.some(i => String(i.description).trim())
     && !saving;
 
-  async function save(status) {
+  async function save(status, thenEmail = false) {
     if (!profile?.company_id) return;
     setSaving(true);
     setError(null);
@@ -202,6 +269,7 @@ export default function CreateDocument() {
       if (insErr) throw insErr;
 
       setSaved(data);
+      if (thenEmail) setEmailAfterSave(true);
     } catch (e) {
       setError(/fetch|network/i.test(e?.message ?? '')
         ? "Couldn't reach the server, so nothing was saved. Check your connection and try again."
@@ -211,9 +279,29 @@ export default function CreateDocument() {
     }
   }
 
+  const emailModal = emailAfterSave && saved ? (
+    <EmailDocumentModal
+      doc={{
+        id: saved.id,
+        type: isQuote ? 'quote' : 'invoice',
+        reference: saved.reference,
+        issue_date: issueDate,
+        expiry_date: dueDate || null,
+        notes,
+        customer_snapshot: buildSnapshot(customer),
+        job_address: null,
+      }}
+      company={company}
+      logoUrl={logoUrl}
+      total={totals.grandTotal}
+      onClose={() => setEmailAfterSave(false)}
+    />
+  ) : null;
+
   if (saved) {
     return (
       <div className="p-6 max-w-[700px] mx-auto">
+        {emailModal}
         <div className="gp-card p-6">
           <h1 className="gp-h1">{isQuote ? 'Quote' : 'Invoice'} {saved.reference} saved</h1>
           <p className="text-sm gp-muted mt-2">
@@ -221,7 +309,16 @@ export default function CreateDocument() {
             your phone lets you generate the PDF and send it.
           </p>
           <div className="flex flex-wrap gap-2 mt-5">
-            <button className="gp-btn gp-btn-primary" onClick={() => navigate('/app/invoices')}>
+            <button
+              className="gp-btn gp-btn-primary"
+              onClick={() => navigate(`/app/documents/${saved.id}`)}
+            >
+              Open it
+            </button>
+            <button className="gp-btn gp-btn-ghost" onClick={() => setEmailAfterSave(true)}>
+              Send to customer
+            </button>
+            <button className="gp-btn gp-btn-ghost" onClick={() => navigate('/app/invoices')}>
               Back to the list
             </button>
             <button
@@ -258,6 +355,10 @@ export default function CreateDocument() {
 
       {error && (
         <div className="gp-card p-3 mb-4 text-sm" style={{ color: 'var(--gp-danger)' }}>{error}</div>
+      )}
+
+      {previewing && (
+        <PreviewModal html={previewHtml} onClose={() => setPreviewing(false)} />
       )}
 
       <div className="grid gap-4 lg:grid-cols-[1fr_320px] items-start">
@@ -426,11 +527,6 @@ export default function CreateDocument() {
                 ? 'What is and is not included'
                 : 'Account name, sort code, account number…'}
             />
-            <p className="text-xs gp-muted mt-2">
-              {companySettings && !companySettings.invoiceNotes
-                ? 'No default saved. Set your bank details in the app under Settings, and they will fill in here automatically.'
-                : 'Filled in from your saved details. Edit for this document only.'}
-            </p>
           </div>
         </div>
 
@@ -473,19 +569,33 @@ export default function CreateDocument() {
             <button
               className="gp-btn gp-btn-ghost w-full"
               disabled={!canSave}
-              onClick={() => save('Draft')}
+              onClick={() => save(isQuote ? 'Sent' : 'Unpaid', true)}
             >
-              Save as draft
+              Save &amp; send email
             </button>
+            <div className="flex gap-2">
+              <button
+                className="gp-btn gp-btn-ghost"
+                style={{ flex: 1 }}
+                disabled={!previewHtml}
+                onClick={() => setPreviewing(true)}
+              >
+                Preview
+              </button>
+              <button
+                className="gp-btn gp-btn-ghost"
+                style={{ flex: 1 }}
+                disabled={!canSave}
+                onClick={() => save('Draft')}
+              >
+                Draft
+              </button>
+            </div>
           </div>
 
           {!customerId && (
             <p className="text-xs gp-muted mt-3">Choose a customer to save.</p>
           )}
-          <p className="text-xs gp-muted mt-3">
-            Totals use the same calculation as the app, so this will match the
-            PDF exactly.
-          </p>
         </div>
       </div>
     </div>
@@ -511,6 +621,48 @@ function NumberCell({ value, onChange, onKeyDown, label }) {
       inputMode="decimal"
       aria-label={label}
     />
+  );
+}
+
+/** The document, full size, with the print action on it. */
+function PreviewModal({ html, onClose }) {
+  const frame = useRef(null);
+  return (
+    <div
+      className="fixed inset-0 z-50 flex flex-col"
+      style={{ background: 'rgba(15,23,42,.6)' }}
+      onClick={onClose}
+    >
+      <div
+        className="gp-card m-4 flex-1 flex flex-col overflow-hidden"
+        onClick={e => e.stopPropagation()}
+      >
+        <div
+          className="flex items-center justify-between p-3"
+          style={{ borderBottom: '1px solid var(--gp-divider)' }}
+        >
+          <span className="gp-title" style={{ fontWeight: 600 }}>Preview</span>
+          <div className="flex items-center gap-2">
+            <button
+              className="gp-btn gp-btn-ghost"
+              onClick={() => {
+                const win = frame.current?.contentWindow;
+                if (win) { win.focus(); win.print(); }
+              }}
+            >
+              Print / Save as PDF
+            </button>
+            <button className="gp-btn gp-btn-primary" onClick={onClose}>Close</button>
+          </div>
+        </div>
+        <iframe
+          ref={frame}
+          title="Preview"
+          srcDoc={html}
+          style={{ flex: 1, width: '100%', border: 0, background: '#fff' }}
+        />
+      </div>
+    </div>
   );
 }
 

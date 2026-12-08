@@ -195,10 +195,6 @@ export default function Team() {
             </>
           )}
 
-          <p className="text-xs gp-muted mt-4 pt-4" style={{ borderTop: '1px solid var(--gp-divider)' }}>
-            Your £20/month Pro subscription is billed through the App Store on
-            your phone. Worker seats are separate and billed here.
-          </p>
         </div>
       </div>
     </div>
