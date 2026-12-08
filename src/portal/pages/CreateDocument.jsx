@@ -4,6 +4,9 @@ import { supabase } from '../../lib/supabase';
 import { computeDocumentTotals, formatMoney } from '../lib/documents';
 import { buildDocumentHtml } from '../appTemplate/invoiceHtml.ts';
 import EmailDocumentModal from '../EmailDocumentModal';
+import CustomerPicker from '../CustomerPicker';
+import NewCustomerModal from '../NewCustomerModal';
+import { resolveLogoUrl } from '../lib/companyLogo';
 
 /**
  * Raise an invoice or a quote, built for a keyboard.
@@ -46,6 +49,13 @@ export default function CreateDocument() {
   const [saved, setSaved] = useState(null);
   const [loadingDoc, setLoadingDoc] = useState(isEditing);
   const [originalStatus, setOriginalStatus] = useState(null);
+  // The company's own details and logo: the preview and the email both render
+  // the document as the customer will receive it, which means branded.
+  const [company, setCompany] = useState(null);
+  const [logoUrl, setLogoUrl] = useState(null);
+  const [previewing, setPreviewing] = useState(false);
+  const [emailAfterSave, setEmailAfterSave] = useState(false);
+  const [addingCustomer, setAddingCustomer] = useState(false);
 
   const descRefs = useRef([]);
 
@@ -416,6 +426,22 @@ export default function CreateDocument() {
 
       {previewing && (
         <PreviewModal html={previewHtml} onClose={() => setPreviewing(false)} />
+      )}
+
+      {addingCustomer && (
+        <NewCustomerModal
+          companyId={profile?.company_id}
+          onClose={() => setAddingCustomer(false)}
+          onCreated={created => {
+            // Added to the list and selected, so the document carries on from
+            // where it was rather than making you find the new name yourself.
+            setCustomers(list => [...list, created].sort(
+              (a, b) => String(a.name ?? '').localeCompare(String(b.name ?? '')),
+            ));
+            setCustomerId(created.id);
+            setAddingCustomer(false);
+          }}
+        />
       )}
 
       <div className="grid gap-4 lg:grid-cols-[1fr_320px] items-start">
