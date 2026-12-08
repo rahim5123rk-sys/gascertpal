@@ -3,6 +3,7 @@ import { Link, useNavigate, useOutletContext, useParams } from 'react-router-dom
 import { supabase } from '../../lib/supabase';
 import {
   computeDocumentTotals,
+  documentKind,
   documentLabel,
   formatMoney,
   isGasForm,
@@ -10,6 +11,7 @@ import {
 import { resolveLogoUrl } from '../lib/companyLogo';
 import EmailDocumentModal from '../EmailDocumentModal';
 import { buildDocumentHtml } from '../appTemplate/invoiceHtml.ts';
+import { buildGasFormHtml, hasGasTemplate } from '../appTemplate/gasRegistry';
 
 /**
  * Open a saved document and read it — or print it.
@@ -134,7 +136,12 @@ export default function DocumentView() {
           discountPercent: Number(doc.discount_percent) || 0,
           partialPayment: 0,
           notes: doc.notes ?? undefined,
-          paymentInfo: undefined,
+          // Bank details. For invoices the payment_info column holds the
+          // instructions text; for gas forms the same column holds the locked
+          // payload JSON, which is why this branch only runs for billing
+          // documents. Without it the template falls back to "Please update
+          // bank details in Settings" and the customer has nothing to pay into.
+          paymentInfo: doc.payment_info ?? undefined,
         },
         {
           name: company?.name || 'Your Company',
@@ -154,6 +161,41 @@ export default function DocumentView() {
       return '';
     }
   }, [doc, company, logoUrl, profile?.id]);
+
+  /**
+   * The same treatment for certificates: the app's own template, built from
+   * the locked payload stored on the row.
+   *
+   * company and engineer are assembled exactly as getCompanyAndEngineer does
+   * in the app, so the templates receive what they expect.
+   */
+  const gasHtml = useMemo(() => {
+    if (!doc || !isGasForm(doc) || !payload?.pdfData) return null;
+    const kind = payload.kind ?? documentKind(doc);
+    if (!hasGasTemplate(kind)) return null;
+
+    const settings = company?.settings ?? {};
+    const userDetails = settings.userDetailsById?.[profile?.id] ?? {};
+
+    return buildGasFormHtml({
+      kind,
+      pdfData: payload.pdfData,
+      company: {
+        name: company?.name || '',
+        email: company?.email || '',
+        phone: company?.phone || '',
+        address: company?.address || '',
+        logoUrl: logoUrl || '',
+        signatureBase64: settings.signatureBase64 || '',
+      },
+      engineer: {
+        name: profile?.display_name || '',
+        gasSafeNumber: userDetails.gasSafeRegisterNumber || '',
+        gasLicenceNumber: userDetails.gasLicenceNumber || '',
+      },
+      companyLogo: logoUrl || '',
+    });
+  }, [doc, payload, company, logoUrl, profile]);
 
   /** Size the iframe to its content so the page scrolls, not the frame. */
   const fitFrame = useCallback(() => {
@@ -218,14 +260,17 @@ export default function DocumentView() {
           </button>
           <button
             className="gp-btn gp-btn-primary"
-            onClick={gasForm ? () => window.print() : printDocument}
+            onClick={gasForm && !gasHtml ? () => window.print() : printDocument}
           >
             Print / Save as PDF
           </button>
         </div>
       </div>
 
-      {gasForm ? (
+      {gasForm && !gasHtml ? (
+        /* No template for this kind, or the payload would not render. The
+           readable field view is a far better outcome than an error page in
+           front of a gas record. */
         <div className="gp-card print-sheet" style={{ padding: 32 }}>
           <GasFormHeader doc={doc} company={company} logoUrl={logoUrl} settings={settings} profileId={profile?.id} />
           <GasFormBody payload={payload} />
@@ -245,7 +290,7 @@ export default function DocumentView() {
         <iframe
           ref={frameRef}
           title="Document"
-          srcDoc={invoiceHtml}
+          srcDoc={gasForm ? gasHtml : invoiceHtml}
           style={{
             width: '100%',
             height: frameHeight,
@@ -259,8 +304,9 @@ export default function DocumentView() {
 
       {gasForm && (
         <p className="no-print text-xs gp-muted mt-3">
-          This is the stored record. For the official typeset certificate, open
-          this document in the app and share its PDF.
+          {gasHtml
+            ? 'This is the app\'s own certificate template. The Gas Safe roundel is omitted here — it ships as a bundled image in the app.'
+            : 'No template matched this record, so the stored fields are shown instead. Open it in the app for the typeset certificate.'}
         </p>
       )}
 

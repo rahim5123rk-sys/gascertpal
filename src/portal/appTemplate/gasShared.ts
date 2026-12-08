@@ -6,21 +6,31 @@
 //
 // Only the pure exports the seven gas form templates need. The source module
 // cannot be copied whole: it also wraps expo-print, expo-sharing, expo-asset
-// and Supabase Storage, none of which exist in a browser. Those are the parts
-// that turn HTML into a file and upload it — not the parts that build the HTML.
-//
-// Everything below is lifted unchanged, so a certificate rendered on the web
-// is the same document the app prints.
+// and Supabase Storage — the parts that turn HTML into a file and upload it,
+// none of which exist in a browser. The HTML-building helpers below are
+// lifted unchanged, so a certificate rendered on the web is the same document
+// the app prints.
 //
 // When the app's shared PDF module changes, re-extract this file.
 // ============================================================
 
-import { escapeHtml } from './escapeHtml';
+import { escapeHtml } from './escapeHtml.ts';
 
 export const esc = (v: unknown): string => escapeHtml(v);
 
 export const combineNotes = (...parts: Array<string | null | undefined>) =>
   parts.map((part) => part?.trim()).filter(Boolean).join('\n\n');
+
+// ─── Shared type contracts ──────────────────────────────────────
+
+export interface CompanyInfo {
+  name: string;
+  email: string;
+  phone: string;
+  address: string;
+  logoUrl: string;
+  signatureBase64: string;
+}
 
 export interface CompanyInfo {
   name: string;
@@ -71,6 +81,25 @@ export function parseAddress(address: string): {
   line2: string;
   city: string;
   postcode: string;
+} {
+  const parts = (address || '').split(',').map((s) => s.trim()).filter(Boolean);
+  const line1 = parts[0] || address || '';
+  let line2 = '';
+  let city = '';
+  let postcode = '';
+
+  if (parts.length >= 4) {
+    line2 = parts.slice(1, -2).join(', ');
+    city = parts[parts.length - 2] || '';
+    postcode = parts[parts.length - 1] || '';
+  } else if (parts.length === 3) {
+    city = parts[1] || '';
+    postcode = parts[2] || '';
+  } else if (parts.length === 2) {
+    postcode = parts[1] || '';
+  }
+
+  return { line1, line2, city, postcode };
 }
 
 export function getBaseCss(): string {

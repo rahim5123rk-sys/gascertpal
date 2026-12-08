@@ -32,6 +32,10 @@ export default function CreateDocument() {
   const [items, setItems] = useState([{ ...BLANK_LINE }]);
   const [discountPercent, setDiscountPercent] = useState('0');
   const [notes, setNotes] = useState('');
+  // Bank details, defaulted from the company's saved invoiceNotes exactly as
+  // the app does, and editable per document.
+  const [paymentInfo, setPaymentInfo] = useState('');
+  const [companySettings, setCompanySettings] = useState(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   const [saved, setSaved] = useState(null);
@@ -63,6 +67,20 @@ export default function CreateDocument() {
         .order('name', { ascending: true })
         .limit(2000);
       if (!cancelled) setCustomers(data ?? []);
+    })();
+    return () => { cancelled = true; };
+  }, [profile?.company_id]);
+
+  useEffect(() => {
+    if (!profile?.company_id) return;
+    let cancelled = false;
+    (async () => {
+      const { data } = await supabase
+        .from('companies').select('settings').eq('id', profile.company_id).maybeSingle();
+      if (cancelled) return;
+      const settings = data?.settings ?? {};
+      setCompanySettings(settings);
+      if (settings.invoiceNotes) setPaymentInfo(settings.invoiceNotes);
     })();
     return () => { cancelled = true; };
   }, [profile?.company_id]);
@@ -172,7 +190,7 @@ export default function CreateDocument() {
         // The VAT-inclusive grand total, matching what the PDF shows.
         total: computed.grandTotal,
         notes: notes || null,
-        payment_info: null,
+        payment_info: paymentInfo || null,
         sync_to_xero: false,
       };
 
@@ -392,6 +410,27 @@ export default function CreateDocument() {
               onChange={e => setNotes(e.target.value)}
               placeholder="Anything the customer should see on the document"
             />
+          </div>
+
+          <div className="gp-card p-5">
+            <label htmlFor="doc-payment" className="gp-label block mb-1.5">
+              {isQuote ? 'Scope & exclusions' : 'Payment instructions'}
+            </label>
+            <textarea
+              id="doc-payment"
+              className="gp-input"
+              rows={4}
+              value={paymentInfo}
+              onChange={e => setPaymentInfo(e.target.value)}
+              placeholder={isQuote
+                ? 'What is and is not included'
+                : 'Account name, sort code, account number…'}
+            />
+            <p className="text-xs gp-muted mt-2">
+              {companySettings && !companySettings.invoiceNotes
+                ? 'No default saved. Set your bank details in the app under Settings, and they will fill in here automatically.'
+                : 'Filled in from your saved details. Edit for this document only.'}
+            </p>
           </div>
         </div>
 
