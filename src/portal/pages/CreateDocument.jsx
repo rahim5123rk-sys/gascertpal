@@ -358,9 +358,8 @@ export default function CreateDocument() {
         {emailModal}
         <div className="gp-card p-6">
           <h1 className="gp-h1">{isQuote ? 'Quote' : 'Invoice'} {saved.reference} saved</h1>
-          <p className="text-sm gp-muted mt-2">
-            It is on your account now and will appear in the app. Opening it on
-            your phone lets you generate the PDF and send it.
+          <p className="text-sm gp-title mt-2" role="status">
+            {isQuote ? 'Quote' : 'Invoice'} {saved.reference} — {formatMoney(totals.grandTotal)}.
           </p>
           <div className="flex flex-wrap gap-2 mt-5">
             <button
@@ -422,27 +421,12 @@ export default function CreateDocument() {
       <div className="grid gap-4 lg:grid-cols-[1fr_320px] items-start">
         <div className="space-y-4">
           <div className="gp-card p-5">
-            <label htmlFor="doc-customer" className="gp-label block mb-1.5">Customer</label>
-            <select
-              id="doc-customer"
-              className="gp-input"
+            <CustomerPicker
+              customers={customers}
               value={customerId}
-              onChange={e => setCustomerId(e.target.value)}
-            >
-              <option value="">Select a customer…</option>
-              {customers.map(c => (
-                <option key={c.id} value={c.id}>
-                  {c.name || c.company_name || '(unnamed)'}
-                  {c.city ? ` — ${c.city}` : ''}
-                </option>
-              ))}
-            </select>
-            {customer && (
-              <p className="text-sm gp-muted mt-2">
-                {[customer.address_line_1, customer.city, customer.postal_code]
-                  .filter(Boolean).join(', ') || 'No address on file'}
-              </p>
-            )}
+              onChange={setCustomerId}
+              onAddNew={() => setAddingCustomer(true)}
+            />
 
             <div className="grid gap-3 sm:grid-cols-2 mt-4">
               <div>
@@ -499,6 +483,7 @@ export default function CreateDocument() {
                           <input
                             ref={el => { descRefs.current[index] = el; }}
                             className="gp-input"
+                            name={`line-${index + 1}-description`}
                             style={{ borderColor: 'transparent', padding: '6px 8px' }}
                             value={item.description}
                             onChange={e => updateItem(index, 'description', e.target.value)}
@@ -513,6 +498,7 @@ export default function CreateDocument() {
                             onChange={v => updateItem(index, 'quantity', v)}
                             onKeyDown={e => handleLineKeyDown(e, index)}
                             label={`Line ${index + 1} quantity`}
+                            name={`line-${index + 1}-quantity`}
                           />
                         </td>
                         <td>
@@ -521,6 +507,7 @@ export default function CreateDocument() {
                             onChange={v => updateItem(index, 'unitPrice', v)}
                             onKeyDown={e => handleLineKeyDown(e, index)}
                             label={`Line ${index + 1} unit price`}
+                            name={`line-${index + 1}-unit-price`}
                           />
                         </td>
                         <td>
@@ -529,6 +516,7 @@ export default function CreateDocument() {
                             onChange={v => updateItem(index, 'vatPercent', v)}
                             onKeyDown={e => handleLineKeyDown(e, index)}
                             label={`Line ${index + 1} VAT percent`}
+                            name={`line-${index + 1}-vat-percent`}
                           />
                         </td>
                         <td className="gp-num" style={{ textAlign: 'right' }}>
@@ -671,10 +659,11 @@ export default function CreateDocument() {
  * keystroke makes "10." impossible to type and turns a cleared field into 0,
  * which then reads as a deliberate zero on the invoice.
  */
-function NumberCell({ value, onChange, onKeyDown, label }) {
+function NumberCell({ value, onChange, onKeyDown, label, name }) {
   return (
     <input
       className="gp-input gp-num"
+      name={name}
       style={{ borderColor: 'transparent', padding: '6px 8px', textAlign: 'right' }}
       value={value}
       onChange={e => onChange(e.target.value)}

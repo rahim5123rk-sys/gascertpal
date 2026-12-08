@@ -289,13 +289,22 @@ export default function Diary() {
       </div>
 
       {selected && (
-        <DayPanel selected={selected} onClose={() => setSelected(null)} />
+        <DayPanel
+          selected={selected}
+          onClose={() => setSelected(null)}
+          onMove={(job, dateStr) => {
+            const [y, m, d] = dateStr.split('-').map(Number);
+            if (!y || !m || !d) return;
+            moveJob(job, new Date(y, m - 1, d));
+            setSelected(null);
+          }}
+        />
       )}
     </div>
   );
 }
 
-function DayPanel({ selected, onClose }) {
+function DayPanel({ selected, onClose, onMove }) {
   const list = selected.__day ? selected.jobs : [selected];
   return (
     <div
@@ -332,6 +341,23 @@ function DayPanel({ selected, onClose }) {
                 </p>
               )}
               <span className="gp-pill mt-2">{job.status ?? 'unknown'}</span>
+
+              <div className="mt-3">
+                <label
+                  htmlFor={`reschedule-${job.id}`}
+                  className="gp-label block mb-1.5"
+                >
+                  Reschedule
+                </label>
+                <input
+                  id={`reschedule-${job.id}`}
+                  name={`reschedule-${job.id}`}
+                  type="date"
+                  className="gp-input"
+                  defaultValue={inputDate(job.scheduled_date)}
+                  onChange={e => { if (e.target.value) onMove?.(job, e.target.value); }}
+                />
+              </div>
             </div>
           ))}
         </div>
@@ -339,6 +365,14 @@ function DayPanel({ selected, onClose }) {
       </div>
     </div>
   );
+}
+
+/** yyyy-mm-dd in local time, which is what <input type="date"> expects. */
+function inputDate(ms) {
+  if (!ms) return '';
+  const d = new Date(ms);
+  if (Number.isNaN(d.getTime())) return '';
+  return dayKey(d);
 }
 
 function startOfMonth(date) {
