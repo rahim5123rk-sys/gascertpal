@@ -15,12 +15,12 @@ import { resolveLogoUrl } from './lib/companyLogo';
  */
 
 const SECTIONS = [
-  { to: '/app', label: 'Diary', hint: 'Month view of scheduled work', end: true },
-  { to: '/app/jobs', label: 'Jobs', hint: 'Everything on the books' },
-  { to: '/app/documents', label: 'Certificates', hint: 'Gas records and reports' },
-  { to: '/app/invoices', label: 'Invoices & quotes', hint: 'Raise and send' },
-  { to: '/app/customers', label: 'Customers', hint: 'Your address book' },
-  { to: '/app/team', label: 'Team & billing', hint: 'Worker seats and invoices' },
+  { to: '/app', label: 'Diary', end: true },
+  { to: '/app/jobs', label: 'Jobs' },
+  { to: '/app/documents', label: 'Certificates' },
+  { to: '/app/invoices', label: 'Invoices & quotes' },
+  { to: '/app/customers', label: 'Customers' },
+  { to: '/app/team', label: 'Team & billing' },
 ];
 
 export default function PortalShell() {
@@ -57,7 +57,15 @@ export default function PortalShell() {
           className="lg:hidden flex items-center justify-between px-4 py-3"
           style={{ borderBottom: '1px solid var(--gp-divider)' }}
         >
-          <img src="/logowebsite.png" alt="GasPilot" style={{ height: 24, width: 'auto', objectFit: 'contain' }} />
+          <div className="flex items-center gap-2">
+            <img src="/logowebsite.png" alt="GasPilot" className="h-6 w-auto object-contain" />
+            <span
+              className="font-display text-[19px] font-bold tracking-tight"
+              style={{ color: 'var(--gp-title)' }}
+            >
+              GasPilot
+            </span>
+          </div>
           <button
             className="gp-btn gp-btn-ghost"
             style={{ padding: '6px 12px', fontSize: 14 }}
@@ -74,11 +82,19 @@ export default function PortalShell() {
         >
           <div className="p-4 lg:sticky lg:top-0 lg:h-screen flex flex-col">
             <div className="hidden lg:block px-2 mb-6">
-              <img
-                src="/logowebsite.png"
-                alt="GasPilot"
-                style={{ height: 26, width: 'auto', objectFit: 'contain' }}
-              />
+              {/* The same lockup as the marketing navbar: mark plus the
+                  wordmark in the display face. The rest of the portal is
+                  system-font on purpose, but the brand mark should read
+                  identically wherever it appears. */}
+              <div className="flex items-center gap-2">
+                <img src="/logowebsite.png" alt="GasPilot" className="h-7 w-auto object-contain" />
+                <span
+                  className="font-display text-[22px] font-bold tracking-tight"
+                  style={{ color: 'var(--gp-title)' }}
+                >
+                  GasPilot
+                </span>
+              </div>
               {/* The engineer's own branding, under ours. Their logo is what
                   goes on the documents their customers see, so showing it here
                   makes the portal feel like their business rather than ours. */}
@@ -110,7 +126,7 @@ export default function PortalShell() {
                   style={({ isActive }) => ({
                     display: 'block',
                     borderRadius: 10,
-                    padding: '9px 12px',
+                    padding: '8px 12px',
                     // Active state is a filled surface, not just a colour, so
                     // it survives both themes and colour-blind readers.
                     background: isActive ? 'var(--gp-elevated)' : 'transparent',
@@ -120,9 +136,6 @@ export default function PortalShell() {
                   })}
                 >
                   <span className="block text-sm">{section.label}</span>
-                  <span className="block text-[11px] gp-muted mt-0.5 leading-tight">
-                    {section.hint}
-                  </span>
                 </NavLink>
               ))}
             </nav>
