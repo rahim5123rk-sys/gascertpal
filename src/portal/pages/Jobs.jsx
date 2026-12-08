@@ -89,7 +89,12 @@ export default function Jobs() {
     return [...out].sort((a, b) => {
       const av = key === 'customer' ? (a.customer_snapshot?.name ?? '') : (a[key] ?? '');
       const bv = key === 'customer' ? (b.customer_snapshot?.name ?? '') : (b[key] ?? '');
-      const cmp = String(av).localeCompare(String(bv));
+      // scheduled_date is epoch milliseconds. Comparing as strings happens to
+      // work while every value has 13 digits, and breaks silently the moment
+      // one does not — so compare numbers as numbers.
+      const cmp = typeof av === 'number' && typeof bv === 'number'
+        ? av - bv
+        : String(av).localeCompare(String(bv));
       return dir === 'asc' ? cmp : -cmp;
     });
   }, [rows, search, statusFilter, sort]);

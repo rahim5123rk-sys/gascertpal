@@ -24,6 +24,7 @@ const PortalJobs = lazy(() => import('./portal/pages/Jobs'))
 const PortalDiary = lazy(() => import('./portal/pages/Diary'))
 const PortalDocuments = lazy(() => import('./portal/pages/DocumentList'))
 const PortalCustomers = lazy(() => import('./portal/pages/Customers'))
+const PortalCreate = lazy(() => import('./portal/pages/CreateDocument'))
 
 // Simple loading indicator for suspense fallback
 const PageLoader = () => (
@@ -59,6 +60,7 @@ function App() {
             <Route path="documents" element={<PortalDocuments mode="gas" />} />
             <Route path="invoices" element={<PortalDocuments mode="billing" />} />
             <Route path="customers" element={<PortalCustomers />} />
+            <Route path="new/:kind" element={<PortalCreate />} />
               }
             />
           </Route>

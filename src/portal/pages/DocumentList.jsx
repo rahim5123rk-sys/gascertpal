@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useOutletContext } from 'react-router-dom';
+import { Link, useOutletContext } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 import {
   documentKind,
@@ -159,6 +159,12 @@ export default function DocumentList({ mode }) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {isBilling && (
+            <>
+              <Link to="/app/new/invoice" className="gp-btn gp-btn-primary">New invoice</Link>
+              <Link to="/app/new/quote" className="gp-btn gp-btn-ghost">New quote</Link>
+            </>
+          )}
           <input
             id={`${mode}-search`}
             className="gp-input"

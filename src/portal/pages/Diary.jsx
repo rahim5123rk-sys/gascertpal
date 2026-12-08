@@ -44,8 +44,11 @@ export default function Diary() {
           .from('jobs')
           .select('id, title, reference, status, scheduled_date, customer_snapshot')
           .eq('company_id', profile.company_id)
-          .gte('scheduled_date', span.start.toISOString())
-          .lte('scheduled_date', span.end.toISOString())
+          // scheduled_date is a bigint of epoch milliseconds, not a
+          // timestamp — jobs are written with scheduledDate.getTime(). An ISO
+          // string here fails with "invalid input syntax for type bigint".
+          .gte('scheduled_date', span.start.getTime())
+          .lte('scheduled_date', span.end.getTime())
           .order('scheduled_date', { ascending: true });
         if (qErr) throw qErr;
         if (!cancelled) setJobs(data ?? []);

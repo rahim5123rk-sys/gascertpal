@@ -1,0 +1,532 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate, useOutletContext, useParams } from 'react-router-dom';
+import { supabase } from '../../lib/supabase';
+import { computeDocumentTotals, formatMoney } from '../lib/documents';
+
+/**
+ * Raise an invoice or a quote, built for a keyboard.
+ *
+ * This is the one place the web should be plainly better than the phone. On a
+ * phone every line item is a sequence of taps and a numeric keypad; here you
+ * type a description, Tab to quantity, Tab to price, press Enter, and you are
+ * on the next line without touching the mouse. That is the whole point.
+ *
+ * The payload matches the app's exactly, including subtotal and total, so a
+ * document raised here is indistinguishable from one raised on the phone — the
+ * app can open and edit it, and the PDF comes out the same.
+ */
+
+const BLANK_LINE = { description: '', quantity: 1, unitPrice: 0, vatPercent: 0 };
+
+export default function CreateDocument() {
+  const { kind } = useParams(); // 'invoice' | 'quote'
+  const isQuote = kind === 'quote';
+  const { profile } = useOutletContext() ?? {};
+  const navigate = useNavigate();
+
+  const [customers, setCustomers] = useState([]);
+  const [customerId, setCustomerId] = useState('');
+  const [reference, setReference] = useState('');
+  const [issueDate, setIssueDate] = useState(() => formatHumanDate(new Date()));
+  const [dueDate, setDueDate] = useState('');
+  const [items, setItems] = useState([{ ...BLANK_LINE }]);
+  const [discountPercent, setDiscountPercent] = useState('0');
+  const [notes, setNotes] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(null);
+  const [saved, setSaved] = useState(null);
+
+  const descRefs = useRef([]);
+
+  // A preview reference without reserving it. The real one is reserved at save
+  // time, exactly as the app does — reserving on page load would burn a number
+  // every time someone opened the form and wandered off.
+  useEffect(() => {
+    if (!profile?.company_id) return;
+    let cancelled = false;
+    (async () => {
+      const rpc = isQuote ? 'get_next_quote_reference' : 'get_next_invoice_reference';
+      const { data } = await supabase.rpc(rpc, { reserve: false, p_company_id: profile.company_id });
+      if (!cancelled && typeof data === 'string') setReference(data);
+    })();
+    return () => { cancelled = true; };
+  }, [profile?.company_id, isQuote]);
+
+  useEffect(() => {
+    if (!profile?.company_id) return;
+    let cancelled = false;
+    (async () => {
+      const { data } = await supabase
+        .from('customers')
+        .select('id, name, company_name, email, phone, address_line_1, address_line_2, city, region, postal_code, address')
+        .eq('company_id', profile.company_id)
+        .order('name', { ascending: true })
+        .limit(2000);
+      if (!cancelled) setCustomers(data ?? []);
+    })();
+    return () => { cancelled = true; };
+  }, [profile?.company_id]);
+
+  const customer = useMemo(
+    () => customers.find(c => c.id === customerId) ?? null,
+    [customers, customerId],
+  );
+
+  const totals = useMemo(
+    () => computeDocumentTotals({ items, discountPercent }),
+    [items, discountPercent],
+  );
+
+  const updateItem = useCallback((index, field, value) => {
+    setItems(list => list.map((item, i) => {
+      if (i !== index) return item;
+      if (field === 'description') return { ...item, description: value };
+      // Kept as the raw string while typing: coercing on every keystroke makes
+      // "10." impossible to type, and clearing a field jump to 0.
+      return { ...item, [field]: value };
+    }));
+  }, []);
+
+  const addLine = useCallback((focusIt = true) => {
+    setItems(list => [...list, { ...BLANK_LINE }]);
+    if (focusIt) {
+      // After the row exists. requestAnimationFrame rather than a timeout so
+      // it lands on the next paint rather than an arbitrary delay.
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          const next = descRefs.current[descRefs.current.length - 1];
+          next?.focus();
+        });
+      });
+    }
+  }, []);
+
+  const removeLine = useCallback((index) => {
+    setItems(list => (list.length === 1 ? [{ ...BLANK_LINE }] : list.filter((_, i) => i !== index)));
+  }, []);
+
+  /** Enter anywhere on the last line adds another; Enter elsewhere moves down. */
+  function handleLineKeyDown(event, index) {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    if (index === items.length - 1) addLine();
+    else descRefs.current[index + 1]?.focus();
+  }
+
+  const canSave = !!customerId
+    && items.some(i => String(i.description).trim())
+    && !saving;
+
+  async function save(status) {
+    if (!profile?.company_id) return;
+    setSaving(true);
+    setError(null);
+    try {
+      // Reserve the real reference now. If it fails, fall back to the preview
+      // rather than losing the document — a duplicate number is recoverable,
+      // a lost invoice is not.
+      let finalRef = reference;
+      try {
+        const rpc = isQuote ? 'get_next_quote_reference' : 'get_next_invoice_reference';
+        const { data } = await supabase.rpc(rpc, { reserve: true, p_company_id: profile.company_id });
+        if (typeof data === 'string') finalRef = data;
+      } catch { /* keep the preview */ }
+
+      const snapshot = buildSnapshot(customer);
+      const numeric = items
+        .filter(i => String(i.description).trim())
+        .map(i => ({
+          description: String(i.description),
+          quantity: toNumber(i.quantity),
+          unitPrice: toNumber(i.unitPrice),
+          vatPercent: toNumber(i.vatPercent),
+        }));
+
+      const computed = computeDocumentTotals({ items: numeric, discountPercent });
+
+      const payload = {
+        company_id: profile.company_id,
+        user_id: profile.id,
+        type: isQuote ? 'quote' : 'invoice',
+        number: parseInt(String(finalRef).replace(/\D/g, ''), 10) || 1,
+        reference: finalRef,
+        expiry_date: dueDate || null,
+        issue_date: issueDate || null,
+        status,
+        customer_id: customerId || null,
+        customer_snapshot: snapshot,
+        job_id: null,
+        // No distinct site address on the web form yet, so this mirrors the
+        // billing address and says so with the flag — the same shape
+        // buildJobAddressPayload produces when "same as billing" is ticked.
+        job_address: {
+          same_as_billing: true,
+          address_line_1: customer?.address_line_1 ?? null,
+          address_line_2: customer?.address_line_2 ?? null,
+          city: customer?.city ?? null,
+          postcode: customer?.postal_code ?? null,
+        },
+        items: numeric,
+        subtotal: computed.subtotal,
+        discount_percent: toNumber(discountPercent),
+        // The VAT-inclusive grand total, matching what the PDF shows.
+        total: computed.grandTotal,
+        notes: notes || null,
+        payment_info: null,
+        sync_to_xero: false,
+      };
+
+      const { data, error: insErr } = await supabase
+        .from('documents')
+        .insert(payload)
+        .select('id, reference')
+        .single();
+      if (insErr) throw insErr;
+
+      setSaved(data);
+    } catch (e) {
+      setError(/fetch|network/i.test(e?.message ?? '')
+        ? "Couldn't reach the server, so nothing was saved. Check your connection and try again."
+        : e?.message ?? 'Could not save');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (saved) {
+    return (
+      <div className="p-6 max-w-[700px] mx-auto">
+        <div className="gp-card p-6">
+          <h1 className="gp-h1">{isQuote ? 'Quote' : 'Invoice'} {saved.reference} saved</h1>
+          <p className="text-sm gp-muted mt-2">
+            It is on your account now and will appear in the app. Opening it on
+            your phone lets you generate the PDF and send it.
+          </p>
+          <div className="flex flex-wrap gap-2 mt-5">
+            <button className="gp-btn gp-btn-primary" onClick={() => navigate('/app/invoices')}>
+              Back to the list
+            </button>
+            <button
+              className="gp-btn gp-btn-ghost"
+              onClick={() => {
+                setSaved(null);
+                setItems([{ ...BLANK_LINE }]);
+                setCustomerId('');
+                setNotes('');
+                setDiscountPercent('0');
+              }}
+            >
+              Raise another
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-6 max-w-[1200px] mx-auto">
+      <div className="flex flex-wrap items-end justify-between gap-3 mb-5">
+        <div>
+          <h1 className="gp-h1">New {isQuote ? 'quote' : 'invoice'}</h1>
+          <p className="text-sm gp-muted mt-0.5">
+            {reference ? `Will be ${reference}` : 'Reserving a reference…'}
+          </p>
+        </div>
+        <button className="gp-btn gp-btn-ghost" onClick={() => navigate('/app/invoices')}>
+          Cancel
+        </button>
+      </div>
+
+      {error && (
+        <div className="gp-card p-3 mb-4 text-sm" style={{ color: 'var(--gp-danger)' }}>{error}</div>
+      )}
+
+      <div className="grid gap-4 lg:grid-cols-[1fr_320px] items-start">
+        <div className="space-y-4">
+          <div className="gp-card p-5">
+            <label htmlFor="doc-customer" className="gp-label block mb-1.5">Customer</label>
+            <select
+              id="doc-customer"
+              className="gp-input"
+              value={customerId}
+              onChange={e => setCustomerId(e.target.value)}
+            >
+              <option value="">Select a customer…</option>
+              {customers.map(c => (
+                <option key={c.id} value={c.id}>
+                  {c.name || c.company_name || '(unnamed)'}
+                  {c.city ? ` — ${c.city}` : ''}
+                </option>
+              ))}
+            </select>
+            {customer && (
+              <p className="text-sm gp-muted mt-2">
+                {[customer.address_line_1, customer.city, customer.postal_code]
+                  .filter(Boolean).join(', ') || 'No address on file'}
+              </p>
+            )}
+
+            <div className="grid gap-3 sm:grid-cols-2 mt-4">
+              <div>
+                <label htmlFor="doc-issue" className="gp-label block mb-1.5">Issue date</label>
+                <input
+                  id="doc-issue"
+                  className="gp-input"
+                  value={issueDate}
+                  onChange={e => setIssueDate(e.target.value)}
+                  placeholder="1 August 2026"
+                />
+              </div>
+              <div>
+                <label htmlFor="doc-due" className="gp-label block mb-1.5">
+                  {isQuote ? 'Valid until' : 'Due date'}
+                </label>
+                <input
+                  id="doc-due"
+                  className="gp-input"
+                  value={dueDate}
+                  onChange={e => setDueDate(e.target.value)}
+                  placeholder="Optional"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="gp-card overflow-hidden">
+            <div className="flex items-center justify-between" style={{ padding: '14px 14px 8px' }}>
+              <h2 className="gp-title" style={{ fontWeight: 600 }}>Line items</h2>
+              <span className="text-xs gp-muted">
+                Tab between fields · Enter for a new line
+              </span>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="gp-table">
+                <thead>
+                  <tr>
+                    <th style={{ width: '46%' }}>Description</th>
+                    <th style={{ width: 90, textAlign: 'right' }}>Qty</th>
+                    <th style={{ width: 120, textAlign: 'right' }}>Unit price</th>
+                    <th style={{ width: 90, textAlign: 'right' }}>VAT %</th>
+                    <th style={{ width: 110, textAlign: 'right' }}>Line total</th>
+                    <th style={{ width: 40 }} aria-label="Remove" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {items.map((item, index) => {
+                    const lineTotal = toNumber(item.quantity) * toNumber(item.unitPrice);
+                    return (
+                      <tr key={index}>
+                        <td>
+                          <input
+                            ref={el => { descRefs.current[index] = el; }}
+                            className="gp-input"
+                            style={{ borderColor: 'transparent', padding: '6px 8px' }}
+                            value={item.description}
+                            onChange={e => updateItem(index, 'description', e.target.value)}
+                            onKeyDown={e => handleLineKeyDown(e, index)}
+                            placeholder={index === 0 ? 'Boiler service, parts, labour…' : ''}
+                            aria-label={`Line ${index + 1} description`}
+                          />
+                        </td>
+                        <td>
+                          <NumberCell
+                            value={item.quantity}
+                            onChange={v => updateItem(index, 'quantity', v)}
+                            onKeyDown={e => handleLineKeyDown(e, index)}
+                            label={`Line ${index + 1} quantity`}
+                          />
+                        </td>
+                        <td>
+                          <NumberCell
+                            value={item.unitPrice}
+                            onChange={v => updateItem(index, 'unitPrice', v)}
+                            onKeyDown={e => handleLineKeyDown(e, index)}
+                            label={`Line ${index + 1} unit price`}
+                          />
+                        </td>
+                        <td>
+                          <NumberCell
+                            value={item.vatPercent}
+                            onChange={v => updateItem(index, 'vatPercent', v)}
+                            onKeyDown={e => handleLineKeyDown(e, index)}
+                            label={`Line ${index + 1} VAT percent`}
+                          />
+                        </td>
+                        <td className="gp-num" style={{ textAlign: 'right' }}>
+                          {formatMoney(Math.round(lineTotal * 100) / 100)}
+                        </td>
+                        <td style={{ textAlign: 'right' }}>
+                          <button
+                            onClick={() => removeLine(index)}
+                            className="gp-muted"
+                            style={{ cursor: 'pointer', fontSize: 16, lineHeight: 1 }}
+                            aria-label={`Remove line ${index + 1}`}
+                            title="Remove line"
+                          >
+                            ×
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            <div style={{ padding: 12 }}>
+              <button className="gp-btn gp-btn-ghost" onClick={() => addLine()}>
+                Add line
+              </button>
+            </div>
+          </div>
+
+          <div className="gp-card p-5">
+            <label htmlFor="doc-notes" className="gp-label block mb-1.5">Notes</label>
+            <textarea
+              id="doc-notes"
+              className="gp-input"
+              rows={3}
+              value={notes}
+              onChange={e => setNotes(e.target.value)}
+              placeholder="Anything the customer should see on the document"
+            />
+          </div>
+        </div>
+
+        <div className="gp-card p-5 lg:sticky lg:top-6">
+          <h2 className="gp-title" style={{ fontWeight: 600 }}>Totals</h2>
+
+          <div className="mt-3">
+            <label htmlFor="doc-discount" className="gp-label block mb-1.5">Discount %</label>
+            <input
+              id="doc-discount"
+              className="gp-input"
+              value={discountPercent}
+              onChange={e => setDiscountPercent(e.target.value)}
+            />
+          </div>
+
+          <dl className="mt-4 space-y-2 text-sm">
+            <Row label="Subtotal" value={formatMoney(totals.subtotal)} />
+            {totals.discountAmount > 0 && (
+              <Row label="Discount" value={`−${formatMoney(totals.discountAmount)}`} />
+            )}
+            {totals.vat > 0 && <Row label="VAT" value={formatMoney(totals.vat)} />}
+            <div style={{ borderTop: '1px solid var(--gp-divider)', paddingTop: 10 }}>
+              <Row
+                label={isQuote ? 'Total estimate' : 'Amount due'}
+                value={formatMoney(totals.grandTotal)}
+                strong
+              />
+            </div>
+          </dl>
+
+          <div className="mt-5 space-y-2">
+            <button
+              className="gp-btn gp-btn-primary w-full"
+              disabled={!canSave}
+              onClick={() => save(isQuote ? 'Sent' : 'Unpaid')}
+            >
+              {saving ? 'Saving…' : `Save ${isQuote ? 'quote' : 'invoice'}`}
+            </button>
+            <button
+              className="gp-btn gp-btn-ghost w-full"
+              disabled={!canSave}
+              onClick={() => save('Draft')}
+            >
+              Save as draft
+            </button>
+          </div>
+
+          {!customerId && (
+            <p className="text-xs gp-muted mt-3">Choose a customer to save.</p>
+          )}
+          <p className="text-xs gp-muted mt-3">
+            Totals use the same calculation as the app, so this will match the
+            PDF exactly.
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * A numeric cell that keeps what you typed.
+ *
+ * Bound to the raw string rather than a coerced number: coercing on every
+ * keystroke makes "10." impossible to type and turns a cleared field into 0,
+ * which then reads as a deliberate zero on the invoice.
+ */
+function NumberCell({ value, onChange, onKeyDown, label }) {
+  return (
+    <input
+      className="gp-input gp-num"
+      style={{ borderColor: 'transparent', padding: '6px 8px', textAlign: 'right' }}
+      value={value}
+      onChange={e => onChange(e.target.value)}
+      onKeyDown={onKeyDown}
+      onFocus={e => e.target.select()}
+      inputMode="decimal"
+      aria-label={label}
+    />
+  );
+}
+
+function Row({ label, value, strong }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3">
+      <dt className={strong ? 'gp-title' : 'gp-muted'} style={{ fontWeight: strong ? 700 : 400 }}>
+        {label}
+      </dt>
+      <dd
+        className="gp-num gp-title"
+        style={{ fontWeight: strong ? 700 : 600, fontSize: strong ? 18 : 14 }}
+      >
+        {value}
+      </dd>
+    </div>
+  );
+}
+
+function toNumber(value) {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
+  const parsed = parseFloat(String(value ?? '').trim());
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function formatHumanDate(date) {
+  return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+/** The customer_snapshot shape the app writes, so the app can edit this later. */
+function buildSnapshot(customer) {
+  if (!customer) return null;
+  const combined = [
+    customer.address_line_1, customer.address_line_2,
+    customer.city, customer.region, customer.postal_code,
+  ].filter(Boolean).join(', ');
+
+  return {
+    name: (customer.name || customer.company_name || '').trim(),
+    company_name: (customer.company_name || '').trim(),
+    address_line_1: (customer.address_line_1 || '').trim(),
+    address_line_2: (customer.address_line_2 || '').trim(),
+    city: (customer.city || '').trim(),
+    region: (customer.region || '').trim(),
+    postal_code: (customer.postal_code || '').trim().toUpperCase(),
+    phone: (customer.phone || '').trim(),
+    email: (customer.email || '').trim(),
+    site_contact_name: '',
+    site_contact_email: '',
+    // Billing mirrors, as the app writes them — these are what the app's load
+    // path prefers when restoring the landlord's address.
+    billing_address_line_1: (customer.address_line_1 || '').trim(),
+    billing_address_line_2: (customer.address_line_2 || '').trim(),
+    billing_city: (customer.city || '').trim(),
+    billing_postal_code: (customer.postal_code || '').trim().toUpperCase(),
+    address: combined || customer.address || 'No address provided',
+  };
+}
