@@ -1,6 +1,7 @@
 import { Routes, Route } from 'react-router-dom'
 import { lazy, Suspense } from 'react'
 import Layout from './components/Layout'
+import RouteBoundary from './components/RouteBoundary'
 import './App.css'
 import './portal/portal.css'
 
@@ -27,6 +28,7 @@ const PortalCustomers = lazy(() => import('./portal/pages/Customers'))
 const PortalCreate = lazy(() => import('./portal/pages/CreateDocument'))
 const PortalView = lazy(() => import('./portal/pages/DocumentView'))
 const PortalTeam = lazy(() => import('./portal/pages/Team'))
+const PortalCreateJob = lazy(() => import('./portal/pages/CreateJob'))
 
 // Simple loading indicator for suspense fallback
 const PageLoader = () => (
@@ -37,7 +39,8 @@ const PageLoader = () => (
 
 function App() {
   return (
-    <Suspense fallback={<PageLoader />}>
+    <RouteBoundary>
+      <Suspense fallback={<PageLoader />}>
       <Routes>
         <Route element={<Layout />}>
           <Route path="/" element={<Home />} />
@@ -66,12 +69,13 @@ function App() {
             <Route path="edit/:id" element={<PortalCreate />} />
             <Route path="documents/:id" element={<PortalView />} />
             <Route path="team" element={<PortalTeam />} />
-              }
-            />
+            <Route path="jobs/new" element={<PortalCreateJob />} />
+            <Route path="jobs/:id/edit" element={<PortalCreateJob />} />
           </Route>
         </Route>
       </Routes>
-    </Suspense>
+      </Suspense>
+    </RouteBoundary>
   )
 }
 

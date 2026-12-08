@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useOutletContext } from 'react-router-dom';
+import { Link, useOutletContext } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 
 /**
@@ -125,11 +125,14 @@ export default function Jobs() {
   return (
     <div className="p-6 max-w-[1500px] mx-auto">
       <div className="flex flex-wrap items-end justify-between gap-3 mb-5">
-        <div>
-          <h1 className="gp-h1">Jobs</h1>
-          <p className="text-sm gp-muted mt-0.5">
-            {loading ? 'Loading…' : `${visible.length} of ${rows.length}`}
-          </p>
+        <div className="flex items-end gap-4">
+          <div>
+            <h1 className="gp-h1">Jobs</h1>
+            <p className="text-sm gp-muted mt-0.5">
+              {loading ? 'Loading…' : `${visible.length} of ${rows.length}`}
+            </p>
+          </div>
+          <Link to="/app/jobs/new" className="gp-btn gp-btn-primary">New job</Link>
         </div>
 
         {/* Filters in one row above the table, where they govern everything
@@ -184,7 +187,7 @@ export default function Jobs() {
                 <tr>
                   <td colSpan={6} className="text-center gp-muted" style={{ padding: 32 }}>
                     {rows.length === 0
-                      ? 'No jobs yet. Create one in the app and it will appear here.'
+                      ? 'No jobs yet.'
                       : 'No jobs match those filters.'}
                   </td>
                 </tr>
@@ -195,7 +198,12 @@ export default function Jobs() {
                 return (
                   <tr key={job.id}>
                     <td className="gp-title" style={{ fontWeight: 600 }}>
-                      {job.title || <span className="gp-muted">(untitled)</span>}
+                      <Link
+                        to={`/app/jobs/${job.id}/edit`}
+                        style={{ color: 'inherit', textDecoration: 'none' }}
+                      >
+                        {job.title || <span className="gp-muted">(untitled)</span>}
+                      </Link>
                     </td>
                     <td style={{ fontFamily: 'ui-monospace, monospace', fontSize: 12.5 }}>
                       {job.reference ?? '—'}

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useOutletContext } from 'react-router-dom';
+import { Link, useOutletContext } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
 
 /**
@@ -166,6 +166,7 @@ export default function Diary() {
           >
             Today
           </button>
+          <Link to="/app/jobs/new" className="gp-btn gp-btn-primary">New job</Link>
         </div>
       </div>
 
@@ -321,9 +322,20 @@ function DayPanel({ selected, onClose, onMove }) {
                 })
               : 'Job'}
           </h2>
-          <button className="gp-btn gp-btn-ghost" style={{ padding: '4px 10px' }} onClick={onClose}>
-            Close
-          </button>
+          <div className="flex items-center gap-2">
+            {selected.__day && (
+              <Link
+                to={`/app/jobs/new?date=${isoDay(selected.__day)}`}
+                className="gp-btn gp-btn-primary"
+                style={{ padding: '4px 10px' }}
+              >
+                New job
+              </Link>
+            )}
+            <button className="gp-btn gp-btn-ghost" style={{ padding: '4px 10px' }} onClick={onClose}>
+              Close
+            </button>
+          </div>
         </div>
 
         <div className="mt-4 space-y-3">
@@ -340,7 +352,16 @@ function DayPanel({ selected, onClose, onMove }) {
                     .filter(Boolean).join(', ')}
                 </p>
               )}
-              <span className="gp-pill mt-2">{job.status ?? 'unknown'}</span>
+              <div className="flex items-center gap-2 mt-2">
+                <span className="gp-pill">{job.status ?? 'unknown'}</span>
+                <Link
+                  to={`/app/jobs/${job.id}/edit`}
+                  className="text-xs"
+                  style={{ color: 'var(--gp-accent)' }}
+                >
+                  Edit job
+                </Link>
+              </div>
 
               <div className="mt-3">
                 <label
@@ -412,4 +433,11 @@ function dayKey(date) {
   const m = String(date.getMonth() + 1).padStart(2, '0');
   const d = String(date.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
+}
+
+/** yyyy-mm-dd from a local day key, so the prefilled date is the day clicked. */
+function isoDay(value) {
+  const d = new Date(value);
+  const pad = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
