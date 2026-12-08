@@ -102,8 +102,8 @@ export default function PortalShell() {
               className="mt-auto pt-5"
               style={{ borderTop: '1px solid var(--gp-divider)' }}
             >
-              {profile?.full_name && (
-                <p className="px-3 text-xs gp-muted truncate">{profile.full_name}</p>
+              {profile?.display_name && (
+                <p className="px-3 text-xs gp-muted truncate">{profile.display_name}</p>
               )}
               <button
                 className="mt-1 w-full text-left rounded-lg px-3 py-2 text-sm gp-muted"

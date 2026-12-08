@@ -32,7 +32,7 @@ export default function RequireAuth() {
       try {
         const { data, error } = await supabase
           .from('profiles')
-          .select('id, full_name, role, company_id, subscription_tier, subscription_expires_at, trial_ends_at')
+          .select('id, display_name, role, company_id, subscription_tier, subscription_expires_at, trial_ends_at')
           .eq('id', session.user.id)
           .maybeSingle();
 
@@ -101,7 +101,7 @@ function NotPro({ profile }) {
       <div className="gp-card max-w-md w-full p-6">
         <h1 className="gp-h1">Web access is a Pro feature</h1>
         <p className="mt-2 text-sm gp-muted">
-          {profile?.full_name ? `${profile.full_name}, your` : 'Your'} account is on
+          {profile?.display_name ? `${profile.display_name}, your` : 'Your'} account is on
           the Starter plan. GasPilot on the web — your diary, jobs, invoices and
           certificates on a full-size screen — comes with Pro.
         </p>
