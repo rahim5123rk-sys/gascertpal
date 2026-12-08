@@ -1,4 +1,4 @@
-import { Routes, Route } from 'react-router-dom'
+import { Routes, Route, Navigate } from 'react-router-dom'
 import { lazy, Suspense } from 'react'
 import Layout from './components/Layout'
 import RouteBoundary from './components/RouteBoundary'
@@ -29,6 +29,7 @@ const PortalCreate = lazy(() => import('./portal/pages/CreateDocument'))
 const PortalView = lazy(() => import('./portal/pages/DocumentView'))
 const PortalTeam = lazy(() => import('./portal/pages/Team'))
 const PortalCreateJob = lazy(() => import('./portal/pages/CreateJob'))
+const PortalNotFound = lazy(() => import('./portal/pages/NotFound'))
 
 // Simple loading indicator for suspense fallback
 const PageLoader = () => (
@@ -55,6 +56,10 @@ function App() {
           <Route path="/xero-connected" element={<XeroConnected />} />
         </Route>
 
+        {/* Outside /app, an unknown address was blank too. Home is the honest
+            destination for a marketing URL that no longer exists. */}
+        <Route path="*" element={<Navigate to="/" replace />} />
+
         {/* Portal, outside <Layout>: it carries its own shell, and the
             marketing navbar and footer have no place in a work tool. */}
         <Route path="/app/sign-in" element={<PortalSignIn />} />
@@ -71,6 +76,26 @@ function App() {
             <Route path="team" element={<PortalTeam />} />
             <Route path="jobs/new" element={<PortalCreateJob />} />
             <Route path="jobs/:id/edit" element={<PortalCreateJob />} />
+
+            {/* Addresses a person — or something driving a browser — reaches
+                for before finding the real one. Each is the URL you would
+                guess from the sidebar label, so make them work rather than
+                render an empty page. */}
+            <Route path="invoices/new" element={<Navigate to="/app/new/invoice" replace />} />
+            <Route path="invoices/create" element={<Navigate to="/app/new/invoice" replace />} />
+            <Route path="invoice/new" element={<Navigate to="/app/new/invoice" replace />} />
+            <Route path="quotes/new" element={<Navigate to="/app/new/quote" replace />} />
+            <Route path="quote/new" element={<Navigate to="/app/new/quote" replace />} />
+            <Route path="quotes" element={<Navigate to="/app/invoices" replace />} />
+            <Route path="documents/new" element={<Navigate to="/app/new/invoice" replace />} />
+            <Route path="certificates" element={<Navigate to="/app/documents" replace />} />
+            <Route path="new-job" element={<Navigate to="/app/jobs/new" replace />} />
+            <Route path="jobs/create" element={<Navigate to="/app/jobs/new" replace />} />
+            <Route path="diary" element={<Navigate to="/app" replace />} />
+            <Route path="calendar" element={<Navigate to="/app" replace />} />
+
+            {/* Anything else inside the portal: say so, and list what exists. */}
+            <Route path="*" element={<PortalNotFound />} />
           </Route>
         </Route>
       </Routes>

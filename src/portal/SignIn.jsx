@@ -18,9 +18,18 @@ export default function SignIn() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const destination = location.state?.from && location.state.from !== '/app/sign-in'
-    ? location.state.from
-    : '/app';
+  // ?next= first, router state second. A full page load keeps the query string
+  // but discards router state, so the URL is the only version of "where they
+  // were going" that survives being handed to a different tab or a browser
+  // being driven from outside.
+  const destination = (() => {
+    const next = new URLSearchParams(location.search).get('next');
+    // Same-origin paths only: an open redirect here would send someone who
+    // just typed their password to whatever site was in the link.
+    if (next && next.startsWith('/app') && !next.startsWith('/app/sign-in')) return next;
+    if (location.state?.from && location.state.from !== '/app/sign-in') return location.state.from;
+    return '/app';
+  })();
 
   // Already signed in — don't make them type credentials they do not need.
   useEffect(() => {

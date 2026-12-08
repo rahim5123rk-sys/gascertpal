@@ -15,6 +15,16 @@ import { supabase } from '../lib/supabase';
  *   signed out — send to sign-in, remembering where they were going
  *   not Pro    — signed in and entitled to be told why they cannot proceed,
  *                which is different from being bounced to a login page
+ *   unreachable — the check itself never came back
+ *
+ * That last state exists because it happened. getSession() can hang
+ * indefinitely rather than failing: a browser with site storage blocked, a
+ * network that drops the call to Supabase, or a Web Locks acquisition that is
+ * never released. With no timeout this component sat on the word "Loading…"
+ * forever, which reads as a blank page — and reports as "the invoice form
+ * loads blank", because the form is mounted underneath a guard that never
+ * finishes. A page that says what failed is debuggable from the outside; a
+ * blank one is not.
  */
 export default function RequireAuth() {
   const [state, setState] = useState('checking');
@@ -55,21 +65,53 @@ export default function RequireAuth() {
       }
     }
 
-    supabase.auth.getSession().then(({ data }) => resolve(data.session));
+    // Races the check so a hang becomes a message. 8s is longer than any
+    // honest round trip and shorter than a person's patience.
+    const timer = setTimeout(() => {
+      if (!cancelled) setState(current => (current === 'checking' ? 'unreachable' : current));
+    }, 8000);
+
+    supabase.auth.getSession().then(
+      ({ data }) => resolve(data.session),
+      () => { if (!cancelled) setState('unreachable'); },
+    );
     const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => resolve(session));
-    return () => { cancelled = true; sub?.subscription?.unsubscribe?.(); };
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      sub?.subscription?.unsubscribe?.();
+    };
   }, []);
 
   if (state === 'checking') {
     return (
-      <div className="gp-portal flex items-center justify-center">
-        <p className="gp-muted text-sm">Loading…</p>
+      <div className="gp-portal flex items-center justify-center p-6" style={{ minHeight: '60vh' }}>
+        <div className="gp-card p-6 max-w-sm w-full">
+          <p className="gp-title" style={{ fontWeight: 600 }} role="status">
+            Signing you in…
+          </p>
+          <p className="text-sm gp-muted mt-1">Checking your GasPilot account.</p>
+        </div>
       </div>
     );
   }
 
+  if (state === 'unreachable') {
+    return <Unreachable />;
+  }
+
   if (state === 'signed-out') {
-    return <Navigate to="/app/sign-in" replace state={{ from: location.pathname }} />;
+    // ?next= rather than router state: state is lost on a full page load, and
+    // anything driving this from outside a tab needs a URL it can be handed
+    // back after signing in.
+    const next = `${location.pathname}${location.search ?? ''}`;
+    return (
+      <Navigate
+        to={`/app/sign-in?next=${encodeURIComponent(next)}`}
+        replace
+        state={{ from: location.pathname }}
+      />
+    );
   }
 
   if (state === 'not-pro') {
@@ -118,6 +160,37 @@ function NotPro({ profile }) {
             Sign out
           </button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Shown when the session check never came back.
+ *
+ * Deliberately specific about the three causes, because the person reading it
+ * may be on a browser they do not control — an automation profile, a locked-down
+ * work laptop — and the useful next step differs for each.
+ */
+function Unreachable() {
+  return (
+    <div className="gp-portal flex items-center justify-center p-6" style={{ minHeight: '60vh' }}>
+      <div className="gp-card max-w-md w-full p-6">
+        <h1 className="gp-h1" style={{ fontSize: 20 }}>Couldn't check your sign-in</h1>
+        <p className="text-sm gp-muted mt-2" role="status">
+          GasPilot could not confirm who you are. That is almost always one of
+          three things: this browser is blocking site storage, it cannot reach
+          our servers, or the sign-in has gone stale.
+        </p>
+        <div className="flex flex-wrap gap-2 mt-5">
+          <button className="gp-btn gp-btn-primary" onClick={() => location.reload()}>
+            Try again
+          </button>
+          <a href="/app/sign-in" className="gp-btn gp-btn-ghost">Sign in again</a>
+        </div>
+        <p className="text-xs gp-muted mt-4">
+          Signing in again clears the stored session, which fixes the stale case.
+        </p>
       </div>
     </div>
   );
