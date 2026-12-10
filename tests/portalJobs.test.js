@@ -63,6 +63,15 @@ test('the snapshot carries billing fields, not just the site address', () => {
   }
 });
 
-test('an unassigned job falls back to the person booking it', () => {
-  assert.match(source, /assigned_to: assignedTo \? \[assignedTo\] : \[profile\.id\]/);
+test('assignees go through resolveAssignees, not rebuilt inline', () => {
+  // The inline `assignedTo ? [assignedTo] : [profile.id]` this replaced was
+  // correct for a new job and lost the rest of a team on an edit. The rules
+  // now live in src/portal/lib/jobs.js and are unit-tested in
+  // portalEditing.test.js; what matters here is that the screen uses them.
+  assert.match(source, /assigned_to: resolveAssignees\(\{/);
+  assert.match(source, /fallback: profile\.id/, 'the booker is still the fallback');
+  assert.ok(
+    !/assigned_to: assignedTo \?/.test(source),
+    'the inline rebuild must not come back',
+  );
 });

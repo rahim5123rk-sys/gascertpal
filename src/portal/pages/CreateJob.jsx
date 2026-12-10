@@ -3,6 +3,7 @@ import { useNavigate, useOutletContext, useParams, useSearchParams } from 'react
 import { supabase } from '../../lib/supabase';
 import CustomerPicker from '../CustomerPicker';
 import NewCustomerModal from '../NewCustomerModal';
+import { resolveAssignees } from '../lib/jobs';
 
 /**
  * Book a job, or change one.
@@ -46,6 +47,9 @@ export default function CreateJob() {
   const [notes, setNotes] = useState('');
 
   const [reference, setReference] = useState('');
+  // The whole assigned_to array as loaded. The dropdown picks one worker, so
+  // saving from it would drop everyone else off a job assigned to a team.
+  const [originalAssignedTo, setOriginalAssignedTo] = useState(null);
   const [saving, setSaving] = useState(false);
   const [loadingJob, setLoadingJob] = useState(isEditing);
   const [error, setError] = useState(null);
@@ -109,6 +113,7 @@ export default function CreateJob() {
         setPrice(data.price == null ? '' : String(data.price));
         setNotes(data.notes ?? '');
         // assigned_to is an array of worker ids on the row.
+        setOriginalAssignedTo(Array.isArray(data.assigned_to) ? data.assigned_to : null);
         setAssignedTo(Array.isArray(data.assigned_to) ? (data.assigned_to[0] ?? '') : (data.assigned_to ?? ''));
         if (data.scheduled_date) {
           const when = new Date(data.scheduled_date);
@@ -158,7 +163,15 @@ export default function CreateJob() {
         customer_snapshot: buildSnapshot(customer),
         // An array, as the app writes it. Falls back to whoever is booking,
         // because an unassigned job shows up for nobody.
-        assigned_to: assignedTo ? [assignedTo] : [profile.id],
+        //
+        // On an edit where the selection has not moved, the original array is
+        // written back verbatim: the dropdown shows one worker, so rebuilding
+        // from it would quietly unassign everyone else from a team job.
+        assigned_to: resolveAssignees({
+          selected: assignedTo,
+          original: originalAssignedTo,
+          fallback: profile.id,
+        }),
         status,
         scheduled_date: when.getTime(),
         estimated_duration: Number(duration) || 60,

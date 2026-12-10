@@ -207,6 +207,7 @@ export default function DocumentList({ mode }) {
                 {isBilling && <Th label="Total" sortKey="total" align="right" />}
                 <Th label={isBilling ? 'Issued' : 'Created'} sortKey="created_at" />
                 {!isBilling && <Th label="Next due" sortKey="expiry_date" />}
+                {isBilling && <Th label="" />}
               </tr>
             </thead>
             <tbody>
@@ -246,6 +247,21 @@ export default function DocumentList({ mode }) {
                   )}
                   <td className="gp-num">{fmtDate(doc.created_at)}</td>
                   {!isBilling && <td className="gp-num">{doc.expiry_date ?? '—'}</td>}
+                  {isBilling && (
+                    <td style={{ textAlign: 'right' }}>
+                      {/* Editing used to mean opening the document and finding
+                          a ghost button among three others. Certificates have
+                          no Edit because the portal has no form builders. */}
+                      <Link
+                        to={`/app/edit/${doc.id}`}
+                        onClick={e => e.stopPropagation()}
+                        className="gp-btn gp-btn-ghost"
+                        style={{ padding: '4px 12px', fontSize: 13 }}
+                      >
+                        Edit
+                      </Link>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

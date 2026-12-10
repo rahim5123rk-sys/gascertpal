@@ -56,6 +56,10 @@ export default function CreateDocument() {
   const [previewing, setPreviewing] = useState(false);
   const [emailAfterSave, setEmailAfterSave] = useState(false);
   const [addingCustomer, setAddingCustomer] = useState(false);
+  // Carried through an edit untouched. The web form cannot set either, so
+  // writing its own value would destroy whatever the app put there.
+  const [existingJobId, setExistingJobId] = useState(null);
+  const [existingJobAddress, setExistingJobAddress] = useState(undefined);
 
   const descRefs = useRef([]);
 
@@ -67,7 +71,7 @@ export default function CreateDocument() {
       try {
         const { data, error: qErr } = await supabase
           .from('documents')
-          .select('id, type, reference, status, issue_date, date, expiry_date, items, discount_percent, notes, payment_info, customer_id')
+          .select('id, type, reference, status, issue_date, date, expiry_date, items, discount_percent, notes, payment_info, customer_id, job_id, job_address')
           .eq('id', editId)
           .maybeSingle();
         if (qErr) throw qErr;
@@ -75,6 +79,8 @@ export default function CreateDocument() {
         if (cancelled) return;
 
         setLoadedType(data.type);
+        setExistingJobId(data.job_id ?? null);
+        setExistingJobAddress(data.job_address ?? null);
         setReference(data.reference ?? '');
         setOriginalStatus(data.status ?? null);
         setIssueDate(data.issue_date || data.date || formatHumanDate(new Date()));
@@ -304,17 +310,25 @@ export default function CreateDocument() {
         status: isEditing ? (status ?? originalStatus) : status,
         customer_id: customerId || null,
         customer_snapshot: snapshot,
-        job_id: null,
-        // No distinct site address on the web form yet, so this mirrors the
-        // billing address and says so with the flag — the same shape
-        // buildJobAddressPayload produces when "same as billing" is ticked.
-        job_address: {
-          same_as_billing: true,
-          address_line_1: customer?.address_line_1 ?? null,
-          address_line_2: customer?.address_line_2 ?? null,
-          city: customer?.city ?? null,
-          postcode: customer?.postal_code ?? null,
-        },
+        // An invoice raised from a job or a certificate carries that link.
+        // Hardcoding null here silently detached it the first time anyone
+        // fixed a typo on the web.
+        job_id: isEditing ? existingJobId : null,
+        // Likewise the property. The web form has no site-address fields, so
+        // on a new document it mirrors the billing address and says so with
+        // the flag — the shape buildJobAddressPayload produces when "same as
+        // billing" is ticked. On an edit it must keep what is already there,
+        // or a web edit would overwrite a real property address with the
+        // landlord's.
+        job_address: isEditing && existingJobAddress !== undefined
+          ? existingJobAddress
+          : {
+            same_as_billing: true,
+            address_line_1: customer?.address_line_1 ?? null,
+            address_line_2: customer?.address_line_2 ?? null,
+            city: customer?.city ?? null,
+            postcode: customer?.postal_code ?? null,
+          },
         items: numeric,
         subtotal: computed.subtotal,
         discount_percent: toNumber(discountPercent),

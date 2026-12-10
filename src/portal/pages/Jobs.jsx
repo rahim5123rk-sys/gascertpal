@@ -180,12 +180,13 @@ export default function Jobs() {
                 <Th label="Address" />
                 <Th label="Status" sortKey="status" />
                 <Th label="Scheduled" sortKey="scheduled_date" />
+                <Th label="" />
               </tr>
             </thead>
             <tbody>
               {!loading && visible.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="text-center gp-muted" style={{ padding: 32 }}>
+                  <td colSpan={7} className="text-center gp-muted" style={{ padding: 32 }}>
                     {rows.length === 0
                       ? 'No jobs yet.'
                       : 'No jobs match those filters.'}
@@ -221,6 +222,18 @@ export default function Jobs() {
                       </span>
                     </td>
                     <td className="gp-num">{fmtDate(job.scheduled_date)}</td>
+                    <td style={{ textAlign: 'right' }}>
+                      {/* The job title links here too, but a title does not
+                          look like an action — this is the one that reads as
+                          "you can change this". */}
+                      <Link
+                        to={`/app/jobs/${job.id}/edit`}
+                        className="gp-btn gp-btn-ghost"
+                        style={{ padding: '4px 12px', fontSize: 13 }}
+                      >
+                        Edit
+                      </Link>
+                    </td>
                   </tr>
                 );
               })}
