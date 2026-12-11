@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
+import StatusPicker from '../StatusPicker';
+import { JOB_STATUSES, statusLabel } from '../lib/statuses';
 
 /**
  * The jobs list, laid out for a laptop.
@@ -12,12 +14,6 @@ import { supabase } from '../../lib/supabase';
  * this on a computer.
  */
 
-const STATUS_TONE = {
-  completed: { bg: 'rgba(6,118,71,.12)', fg: 'var(--gp-success)' },
-  'in progress': { bg: 'var(--gp-primary-wash)', fg: 'var(--gp-accent)' },
-  scheduled: { bg: 'var(--gp-elevated)', fg: 'var(--gp-body)' },
-  cancelled: { bg: 'rgba(180,35,24,.10)', fg: 'var(--gp-danger)' },
-};
 
 export default function Jobs() {
   const { profile } = useOutletContext() ?? {};
@@ -154,7 +150,9 @@ export default function Jobs() {
             onChange={e => setStatusFilter(e.target.value)}
           >
             {statuses.map(s => (
-              <option key={s} value={s}>{s === 'all' ? 'All statuses' : s}</option>
+              <option key={s} value={s}>
+                {s === 'all' ? 'All statuses' : statusLabel(s)}
+              </option>
             ))}
           </select>
         </div>
@@ -195,7 +193,6 @@ export default function Jobs() {
               )}
               {visible.map(job => {
                 const snap = job.customer_snapshot ?? {};
-                const tone = STATUS_TONE[String(job.status ?? '').toLowerCase()];
                 return (
                   <tr key={job.id}>
                     <td className="gp-title" style={{ fontWeight: 600 }}>
@@ -214,12 +211,18 @@ export default function Jobs() {
                       {[snap.address_line_1 ?? snap.address, snap.city].filter(Boolean).join(', ') || '—'}
                     </td>
                     <td>
-                      <span
-                        className="gp-pill"
-                        style={tone ? { background: tone.bg, color: tone.fg } : undefined}
-                      >
-                        {job.status ?? 'unknown'}
-                      </span>
+                      {/* Changeable in place: marking a job done should not
+                          mean opening a form that re-saves every field. */}
+                      <StatusPicker
+                        table="jobs"
+                        id={job.id}
+                        value={job.status}
+                        options={JOB_STATUSES}
+                        compact
+                        onChanged={next => setRows(list => list.map(
+                          r => (r.id === job.id ? {...r, status: next} : r),
+                        ))}
+                      />
                     </td>
                     <td className="gp-num">{fmtDate(job.scheduled_date)}</td>
                     <td style={{ textAlign: 'right' }}>

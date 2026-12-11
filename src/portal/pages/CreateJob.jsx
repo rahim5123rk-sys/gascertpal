@@ -4,6 +4,7 @@ import { supabase } from '../../lib/supabase';
 import CustomerPicker from '../CustomerPicker';
 import NewCustomerModal from '../NewCustomerModal';
 import { resolveAssignees } from '../lib/jobs';
+import { JOB_STATUSES } from '../lib/statuses';
 
 /**
  * Book a job, or change one.
@@ -17,7 +18,10 @@ import { resolveAssignees } from '../lib/jobs';
  * load path expects.
  */
 
-const STATUSES = ['pending', 'Scheduled', 'In Progress', 'Completed', 'Cancelled'];
+// Statuses come from lib/statuses.js, which takes them from the app. This
+// list used to be invented here — 'Scheduled', 'Completed' — and the app looks
+// a job's status up in a map keyed by the stored value, so a job marked
+// "Completed" on the web displayed as "Pending" on the phone.
 const DURATIONS = [30, 60, 90, 120, 180, 240, 480];
 
 export default function CreateJob() {
@@ -326,7 +330,9 @@ export default function CreateJob() {
               id="job-status" name="status" className="gp-input"
               value={status} onChange={e => setStatus(e.target.value)}
             >
-              {STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
+              {JOB_STATUSES.map(option => (
+                <option key={option.value} value={option.value}>{option.label}</option>
+              ))}
             </select>
           </div>
           <div>

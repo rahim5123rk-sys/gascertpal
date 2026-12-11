@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useOutletContext } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
+import StatusPicker from '../StatusPicker';
 import {
   documentKind,
   documentLabel,
@@ -239,7 +240,24 @@ export default function DocumentList({ mode }) {
                   <td className="gp-title" style={{ fontWeight: 600 }}>{documentLabel(doc)}</td>
                   <td>{doc.customer_snapshot?.name ?? '—'}</td>
                   <td className="gp-muted">{siteAddressLine(doc) || '—'}</td>
-                  <td><span className="gp-pill">{doc.status ?? '—'}</span></td>
+                  <td onClick={e => e.stopPropagation()}>
+                    {/* Billing documents get a picker; a certificate's status
+                        is set at signing and is not the web's to change. */}
+                    {isBilling ? (
+                      <StatusPicker
+                        table="documents"
+                        id={doc.id}
+                        value={doc.status}
+                        kind={doc.type}
+                        compact
+                        onChanged={next => setRows(list => list.map(
+                          r => (r.id === doc.id ? {...r, status: next} : r),
+                        ))}
+                      />
+                    ) : (
+                      <span className="gp-pill">{doc.status ?? '—'}</span>
+                    )}
+                  </td>
                   {isBilling && (
                     <td className="gp-num" style={{ textAlign: 'right' }}>
                       {formatMoney(resolveDocumentGrandTotal(doc))}

@@ -198,3 +198,39 @@
 .gp-table tbody tr:hover { background: var(--gp-elevated); }
 .gp-table a { color: var(--gp-accent); text-decoration: none; }
 .gp-table a:hover { text-decoration: underline; }
+
+/* ── Status select ──────────────────────────────────────────────
+   Tinted by meaning rather than by exact string, so "Paid",
+   "complete" and "Accepted" all read as settled at a glance. The
+   tone comes from statusTone() in lib/statuses.js. */
+.gp-portal .gp-status-select {
+  appearance: none;
+  -webkit-appearance: none;
+  border-radius: 999px;
+  cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+                    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: calc(100% - 15px) center, calc(100% - 10px) center;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+}
+.gp-portal .gp-status-select[data-tone='good'] {
+  color: var(--gp-success);
+  border-color: color-mix(in srgb, var(--gp-success) 40%, transparent);
+  background-color: color-mix(in srgb, var(--gp-success) 10%, transparent);
+}
+.gp-portal .gp-status-select[data-tone='bad'] {
+  color: var(--gp-danger);
+  border-color: color-mix(in srgb, var(--gp-danger) 40%, transparent);
+  background-color: color-mix(in srgb, var(--gp-danger) 10%, transparent);
+}
+.gp-portal .gp-status-select[data-tone='active'] {
+  color: var(--gp-accent);
+  border-color: color-mix(in srgb, var(--gp-accent) 40%, transparent);
+  background-color: var(--gp-primary-wash);
+}
+.gp-portal .gp-status-select[data-tone='quiet'] {
+  color: var(--gp-body);
+  border-color: var(--gp-divider);
+  background-color: var(--gp-elevated);
+}

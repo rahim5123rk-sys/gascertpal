@@ -12,6 +12,7 @@ import { resolveLogoUrl } from '../lib/companyLogo';
 import EmailDocumentModal from '../EmailDocumentModal';
 import { buildDocumentHtml } from '../appTemplate/invoiceHtml.ts';
 import { buildGasFormHtml, hasGasTemplate } from '../appTemplate/gasRegistry';
+import StatusPicker from '../StatusPicker';
 
 /**
  * Open a saved document and read it — or print it.
@@ -254,7 +255,18 @@ export default function DocumentView() {
           <h1 className="gp-h1 mt-1">{documentLabel(doc)} {doc.reference ?? ''}</h1>
         </div>
         <div className="flex items-center gap-2">
-          <span className="gp-pill">{doc.status ?? '—'}</span>
+          {/* The natural place to settle an invoice: you are looking at it. */}
+          {gasForm ? (
+            <span className="gp-pill">{doc.status ?? '—'}</span>
+          ) : (
+            <StatusPicker
+              table="documents"
+              id={doc.id}
+              value={doc.status}
+              kind={doc.type}
+              onChanged={next => setDoc(current => ({...current, status: next}))}
+            />
+          )}
           {!gasForm && (
             <button
               className="gp-btn gp-btn-ghost"
