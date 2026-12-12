@@ -260,3 +260,83 @@
   outline-offset: 3px;
   border-radius: 3px;
 }
+
+/* ── Switch ────────────────────────────────────────────────────
+   Blue when on, grey when off — never white on white, which is
+   the fault the app's own toggles had in dark mode. */
+.gp-portal .gp-switch {
+  position: relative;
+  display: inline-block;
+  width: 44px;
+  height: 26px;
+  flex: none;
+  cursor: pointer;
+}
+.gp-portal .gp-switch input {
+  position: absolute;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+}
+.gp-portal .gp-switch span {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: var(--gp-divider);
+  transition: background .15s ease;
+}
+.gp-portal .gp-switch span::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0,0,0,.25);
+  transition: transform .15s ease;
+}
+.gp-portal .gp-switch input:checked + span { background: var(--gp-accent); }
+.gp-portal .gp-switch input:checked + span::after { transform: translateX(18px); }
+.gp-portal .gp-switch input:focus-visible + span {
+  outline: 2px solid var(--gp-accent);
+  outline-offset: 2px;
+}
+.gp-portal .gp-switch input:disabled + span { opacity: .55; }
+
+/* ── Account avatar and menu ───────────────────────────────── */
+.gp-portal .gp-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: .02em;
+  color: #fff;
+  background: var(--gp-accent);
+  cursor: pointer;
+  border: 0;
+}
+.gp-portal .gp-avatar:focus-visible {
+  outline: 2px solid var(--gp-accent);
+  outline-offset: 2px;
+}
+.gp-portal .gp-menu-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 14px;
+  color: var(--gp-body);
+  text-decoration: none;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.gp-portal .gp-menu-item:hover { background: var(--gp-elevated); color: var(--gp-title); }

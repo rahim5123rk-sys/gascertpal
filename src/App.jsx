@@ -30,6 +30,7 @@ const PortalView = lazy(() => import('./portal/pages/DocumentView'))
 const PortalTeam = lazy(() => import('./portal/pages/Team'))
 const PortalCreateJob = lazy(() => import('./portal/pages/CreateJob'))
 const PortalNotFound = lazy(() => import('./portal/pages/NotFound'))
+const PortalSettings = lazy(() => import('./portal/pages/Settings'))
 
 // Simple loading indicator for suspense fallback
 const PageLoader = () => (
@@ -74,6 +75,7 @@ function App() {
             <Route path="edit/:id" element={<PortalCreate />} />
             <Route path="documents/:id" element={<PortalView />} />
             <Route path="team" element={<PortalTeam />} />
+            <Route path="settings" element={<PortalSettings />} />
             <Route path="jobs/new" element={<PortalCreateJob />} />
             <Route path="jobs/:id/edit" element={<PortalCreateJob />} />
 

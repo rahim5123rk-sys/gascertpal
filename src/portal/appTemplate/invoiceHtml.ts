@@ -87,6 +87,29 @@ export interface CompanyInfo {
   gasLicenceNumber?: string;
 }
 
+/**
+ * Address lines without the repeats or the blanks. Copied from the app's
+ * DocumentGenerator, where the same fix was made — see that file for why.
+ */
+function addressLines(parts: (string | undefined | null)[], exclude?: string): string {
+  const seen = new Set<string>();
+  const key = (value: string) => value.trim().toLowerCase().replace(/\s+/g, ' ');
+
+  if (exclude && exclude.trim()) seen.add(key(exclude));
+
+  return parts
+    .map(part => (part ?? '').trim())
+    .filter(part => {
+      if (!part) return false;
+      const k = key(part);
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    })
+    .map(part => `<div class="addr-text">${escapeHtml(part)}</div>`)
+    .join('\n      ');
+}
+
 export function buildDocumentHtml(data: DocumentData, company: CompanyInfo): string {
   const isQuote = data.type === 'quote';
 
@@ -260,20 +283,19 @@ export function buildDocumentHtml(data: DocumentData, company: CompanyInfo): str
     <div class="addr-box">
       <div class="addr-header">Bill To</div>
       <div class="addr-name">${esc(data.customerName)}</div>
-      ${data.customerCompany ? `<div class="addr-text">${esc(data.customerCompany)}</div>` : ''}
-      <div class="addr-text">${esc(data.customerAddress1)}</div>
-      ${data.customerAddress2 ? `<div class="addr-text">${esc(data.customerAddress2)}</div>` : ''}
-      <div class="addr-text">${esc(data.customerCity)}</div>
-      <div class="addr-text">${esc(data.customerPostcode)}</div>
+      ${addressLines([
+        data.customerCompany,
+        data.customerAddress1,
+        data.customerAddress2,
+        data.customerCity,
+        data.customerPostcode,
+      ], data.customerName)}
       ${data.customerPhone ? `<div class="addr-text" style="margin-top:4px;">${esc(data.customerPhone)}</div>` : ''}
       ${data.customerEmail ? `<div class="addr-text">${esc(data.customerEmail)}</div>` : ''}
     </div>
     <div class="addr-box text-right">
-      <div class="addr-header" style="border-color:transparent;">SiteAddress / Tenant</div>
-      <div class="addr-text">${esc(data.jobAddress1)}</div>
-      ${data.jobAddress2 ? `<div class="addr-text">${esc(data.jobAddress2)}</div>` : ''}
-      <div class="addr-text">${esc(data.jobCity)}</div>
-      <div class="addr-text">${esc(data.jobPostcode)}</div>
+      <div class="addr-header" style="border-color:transparent;">Property &amp; Tenant</div>
+      ${addressLines([data.jobAddress1, data.jobAddress2, data.jobCity, data.jobPostcode])}
       ${data.jobDate ? `<div class="addr-text" style="margin-top:4px; font-weight:600;">Job Date: ${esc(data.jobDate)}</div>` : ''}
     </div>
   </div>

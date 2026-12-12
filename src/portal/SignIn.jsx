@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
+import PortalWordmark from './PortalWordmark';
 
 /**
  * Portal sign-in.
@@ -64,14 +65,8 @@ export default function SignIn() {
   return (
     <div className="gp-portal flex items-center justify-center p-6">
       <div className="w-full max-w-sm">
-        <div className="flex items-center justify-center gap-2 mb-5">
-          <img src="/logowebsite.png" alt="GasPilot" className="h-8 w-auto object-contain" />
-          <span
-            className="font-display text-[25px] font-bold tracking-tight"
-            style={{ color: 'var(--gp-title)' }}
-          >
-            GasPilot
-          </span>
+        <div className="flex items-center justify-center mb-5">
+          <PortalWordmark />
         </div>
         <div className="gp-card p-6">
           <h1 className="gp-h1">Sign in to GasPilot</h1>

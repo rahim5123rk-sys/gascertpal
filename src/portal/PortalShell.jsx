@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useOutletContext } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
+import PortalWordmark from './PortalWordmark';
 import { resolveLogoUrl } from './lib/companyLogo';
 
 /**
@@ -20,7 +21,7 @@ const SECTIONS = [
   { to: '/app/documents', label: 'Certificates' },
   { to: '/app/invoices', label: 'Invoices & quotes' },
   { to: '/app/customers', label: 'Customers' },
-  { to: '/app/team', label: 'Team & billing' },
+  { to: '/app/settings', label: 'Settings' },
 ];
 
 export default function PortalShell() {
@@ -28,6 +29,8 @@ export default function PortalShell() {
   const [company, setCompany] = useState(null);
   const [companyLogo, setCompanyLogo] = useState(null);
   const [navOpen, setNavOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef(null);
   const profile = context?.profile ?? null;
 
   useEffect(() => {
@@ -47,6 +50,16 @@ export default function PortalShell() {
     return () => { cancelled = true; };
   }, [profile?.company_id]);
 
+  // Close the account menu when the next click lands outside it.
+  useEffect(() => {
+    if (!menuOpen) return;
+    function onDown(event) {
+      if (menuRef.current && !menuRef.current.contains(event.target)) setMenuOpen(false);
+    }
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, [menuOpen]);
+
   return (
     <div className="gp-portal">
       <div className="lg:grid lg:grid-cols-[244px_1fr]">
@@ -57,15 +70,7 @@ export default function PortalShell() {
           className="lg:hidden flex items-center justify-between px-4 py-3"
           style={{ borderBottom: '1px solid var(--gp-divider)' }}
         >
-          <div className="flex items-center gap-2">
-            <img src="/logowebsite.png" alt="GasPilot" className="h-6 w-auto object-contain" />
-            <span
-              className="font-display text-[19px] font-bold tracking-tight"
-              style={{ color: 'var(--gp-title)' }}
-            >
-              GasPilot
-            </span>
-          </div>
+          <PortalWordmark size="compact" />
           <button
             className="gp-btn gp-btn-ghost"
             style={{ padding: '6px 12px', fontSize: 14 }}
@@ -82,39 +87,7 @@ export default function PortalShell() {
         >
           <div className="p-4 lg:sticky lg:top-0 lg:h-screen flex flex-col">
             <div className="hidden lg:block px-2 mb-6">
-              {/* The same lockup as the marketing navbar: mark plus the
-                  wordmark in the display face. The rest of the portal is
-                  system-font on purpose, but the brand mark should read
-                  identically wherever it appears. */}
-              <div className="flex items-center gap-2">
-                <img src="/logowebsite.png" alt="GasPilot" className="h-7 w-auto object-contain" />
-                <span
-                  className="font-display text-[22px] font-bold tracking-tight"
-                  style={{ color: 'var(--gp-title)' }}
-                >
-                  GasPilot
-                </span>
-              </div>
-              {/* The engineer's own branding, under ours. Their logo is what
-                  goes on the documents their customers see, so showing it here
-                  makes the portal feel like their business rather than ours. */}
-              {(companyLogo || company) && (
-                <div
-                  className="flex items-center gap-2 mt-3 pt-3"
-                  style={{ borderTop: '1px solid var(--gp-divider)' }}
-                >
-                  {companyLogo && (
-                    <img
-                      src={companyLogo}
-                      alt=""
-                      style={{ height: 22, maxWidth: 70, objectFit: 'contain' }}
-                    />
-                  )}
-                  {company && (
-                    <p className="text-xs gp-muted truncate" title={company}>{company}</p>
-                  )}
-                </div>
-              )}
+              <PortalWordmark />
             </div>
 
             <nav className="space-y-1">
@@ -140,27 +113,92 @@ export default function PortalShell() {
               ))}
             </nav>
 
-            <div
-              className="mt-auto pt-5"
-              style={{ borderTop: '1px solid var(--gp-divider)' }}
-            >
-              {profile?.display_name && (
-                <p className="px-3 text-xs gp-muted truncate">{profile.display_name}</p>
-              )}
-              <button
-                className="mt-1 w-full text-left rounded-lg px-3 py-2 text-sm gp-muted"
-                onClick={() => supabase.auth.signOut().then(() => location.assign('/app/sign-in'))}
-              >
-                Sign out
-              </button>
-            </div>
+
           </div>
         </aside>
 
         <main className="min-w-0">
+          {/* The top bar a work tool is expected to have: whose account this
+              is, on the right, where every other portal puts it. It used to
+              sit at the bottom of the sidebar, which is where a product puts
+              things it considers incidental. */}
+          <header
+            className="hidden lg:flex items-center justify-end gap-3 px-6 py-3"
+            style={{ borderBottom: '1px solid var(--gp-divider)' }}
+          >
+            {(companyLogo || company) && (
+              <div className="flex items-center gap-2 mr-1">
+                {companyLogo && (
+                  <img
+                    src={companyLogo}
+                    alt=""
+                    style={{ height: 24, maxWidth: 80, objectFit: 'contain' }}
+                  />
+                )}
+                {company && (
+                  <span className="text-sm gp-title truncate" style={{ fontWeight: 600, maxWidth: 220 }}>
+                    {company}
+                  </span>
+                )}
+              </div>
+            )}
+
+            <div style={{ position: 'relative' }} ref={menuRef}>
+              <button
+                onClick={() => setMenuOpen(o => !o)}
+                aria-expanded={menuOpen}
+                aria-haspopup="menu"
+                title={profile?.display_name ?? 'Account'}
+                className="gp-avatar"
+              >
+                {initialsOf(profile?.display_name)}
+              </button>
+
+              {menuOpen && (
+                <div
+                  role="menu"
+                  className="gp-card"
+                  style={{
+                    position: 'absolute', right: 0, top: 'calc(100% + 8px)',
+                    minWidth: 220, padding: 6, zIndex: 40,
+                  }}
+                >
+                  <div className="px-3 py-2">
+                    <p className="text-sm gp-title truncate" style={{ fontWeight: 600 }}>
+                      {profile?.display_name || 'Your account'}
+                    </p>
+                    {company && <p className="text-xs gp-muted truncate">{company}</p>}
+                  </div>
+                  <div style={{ borderTop: '1px solid var(--gp-divider)', margin: '4px 0' }} />
+                  <NavLink to="/app/settings" className="gp-menu-item" onClick={() => setMenuOpen(false)}>
+                    Settings
+                  </NavLink>
+                  <NavLink to="/app/team" className="gp-menu-item" onClick={() => setMenuOpen(false)}>
+                    Team &amp; billing
+                  </NavLink>
+                  <div style={{ borderTop: '1px solid var(--gp-divider)', margin: '4px 0' }} />
+                  <button
+                    className="gp-menu-item"
+                    onClick={() => supabase.auth.signOut().then(() => location.assign('/app/sign-in'))}
+                  >
+                    Sign out
+                  </button>
+                </div>
+              )}
+            </div>
+          </header>
+
           <Outlet context={{ profile }} />
         </main>
       </div>
     </div>
   );
+}
+
+/** Initials for the avatar, falling back to a single letter. */
+function initialsOf(name) {
+  const parts = String(name ?? '').trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '?';
+  if (parts.length === 1) return parts[0][0].toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }

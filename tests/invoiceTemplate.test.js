@@ -132,3 +132,76 @@ test('a script tag in a description cannot reach the document', () => {
   }, company);
   assert.doesNotMatch(html, /<script>alert/);
 });
+
+// ─── Address lines ──────────────────────────────────────────────
+//
+// Reported: "bill to repeats the street line because the customer name is the
+// address". Engineers routinely name a customer after the property, and the
+// block printed the name and then the first address line unconditionally.
+
+test('the street is not repeated when it is also the customer name', () => {
+  const html = buildDocumentHtml(
+    {
+      ...doc,
+      customerName: '8 Mill Lane',
+      customerAddress1: '8 Mill Lane',
+      customerCity: 'Leeds',
+      customerPostcode: 'LS1 4AB',
+    },
+    company,
+  );
+  const billTo = html.slice(html.indexOf('Bill To'), html.indexOf('Property &amp; Tenant'));
+  const occurrences = billTo.split('8 Mill Lane').length - 1;
+  assert.equal(occurrences, 1, 'the street should appear once, as the name');
+  assert.ok(billTo.includes('Leeds'));
+  assert.ok(billTo.includes('LS1 4AB'));
+});
+
+test('case and spacing differences still count as the same line', () => {
+  const html = buildDocumentHtml(
+    {...doc, customerName: '8 Mill Lane', customerAddress1: '8  mill  lane'},
+    company,
+  );
+  const billTo = html.slice(html.indexOf('Bill To'), html.indexOf('Property &amp; Tenant'));
+  assert.ok(!billTo.toLowerCase().includes('8  mill  lane'));
+});
+
+test('a missing city leaves no blank line', () => {
+  // City and postcode used to print unconditionally, so a customer with no
+  // city got an empty row in the middle of their address.
+  const html = buildDocumentHtml(
+    {...doc, customerName: 'Mrs Patel', customerAddress1: '8 Mill Lane', customerCity: '', customerPostcode: 'LS1 4AB'},
+    company,
+  );
+  assert.ok(!html.includes('<div class="addr-text"></div>'));
+});
+
+test('a full address still prints every line, in order', () => {
+  const html = buildDocumentHtml(
+    {
+      ...doc,
+      customerName: 'Mrs Patel',
+      customerCompany: 'Patel Lettings',
+      customerAddress1: '8 Mill Lane',
+      customerAddress2: 'Flat 3',
+      customerCity: 'Leeds',
+      customerPostcode: 'LS1 4AB',
+    },
+    company,
+  );
+  const billTo = html.slice(html.indexOf('Bill To'), html.indexOf('Property &amp; Tenant'));
+  const order = ['Mrs Patel', 'Patel Lettings', '8 Mill Lane', 'Flat 3', 'Leeds', 'LS1 4AB'];
+  let cursor = -1;
+  for (const line of order) {
+    const at = billTo.indexOf(line);
+    assert.ok(at > cursor, `${line} is missing or out of order`);
+    cursor = at;
+  }
+});
+
+test('the site heading is no longer the typo', () => {
+  // "SiteAddress / Tenant" was printing on every invoice a customer received.
+  const html = buildDocumentHtml(doc, company);
+  assert.ok(!html.includes('SiteAddress'));
+  assert.ok(html.includes('Property &amp; Tenant'));
+});
