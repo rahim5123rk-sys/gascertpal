@@ -93,11 +93,26 @@ export default function Navbar() {
                   </svg>
                 )}
               </Link>
-            ) : (
-              <Link to="/app" className="rounded-full border border-[var(--border)] px-4 py-1.5 text-[13px] font-medium text-[var(--fg)] hover:bg-[var(--bg-surface)] transition-colors">
-                Sign in
-              </Link>
-            )}
+            ) : null}
+
+            {/* The web app, named as its own thing beside the download.
+                "Sign in" said nothing about what you would be signing in to —
+                an engineer had no way of knowing GasPilot runs in a browser at
+                all, which is the one fact this button exists to carry. The
+                thin accented "for web" matches the portal's own wordmark. */}
+            <Link
+              to="/app"
+              className="rounded-full border border-[var(--border)] px-4 py-1.5 text-[13px] text-[var(--fg)] hover:border-[var(--border-hover)] hover:bg-[var(--bg-surface)] transition-colors whitespace-nowrap"
+            >
+              <span className="font-semibold">GasPilot</span>
+              <span
+                className="ml-1.5 font-light tracking-[0.12em] text-[11px] text-[var(--fg-muted)]"
+                style={{ fontFamily: "'Switzer', system-ui, sans-serif" }}
+              >
+                for&nbsp;web
+              </span>
+            </Link>
+
             <a href={isHome ? '#download' : '/#download'} className="btn-primary btn-sm">
               Download
             </a>
@@ -129,7 +144,7 @@ export default function Navbar() {
             className="rounded-full border border-[var(--border)] px-4 py-2 text-sm font-medium text-[var(--fg)] text-center"
             onClick={() => setMenuOpen(false)}
           >
-            {session ? 'Open GasPilot' : 'Sign in'}
+            {session ? 'Open GasPilot for web' : 'GasPilot for web'}
           </Link>
           <a href={isHome ? '#download' : '/#download'} className="btn-primary btn-sm w-full text-center" onClick={() => setMenuOpen(false)}>
             Download

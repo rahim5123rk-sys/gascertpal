@@ -95,9 +95,9 @@ export const SETTING_FIELDS = {
 };
 
 export const SECTIONS = [
-  {key: 'you', title: 'Your details', note: 'What appears on the documents you issue.'},
-  {key: 'company', title: 'Company details', note: 'Heads your invoices and certificates.'},
-  {key: 'invoicing', title: 'Invoice defaults', note: 'Applied to every new invoice and quote.'},
+  {key: 'you', title: 'Your details', note: null},
+  {key: 'company', title: 'Company details', note: null},
+  {key: 'invoicing', title: 'Invoice defaults', note: null},
   {key: 'reminders', title: 'Reminders and email', note: null},
 ];
 

@@ -1,34 +1,46 @@
 /**
  * GasPilot for web.
  *
- * One component rather than markup repeated in the sidebar and the narrow-screen
- * bar, because a wordmark that exists twice drifts — which is exactly what
- * happened to the section headings on the gas forms.
+ * One component rather than markup repeated in the sidebar, the narrow-screen
+ * bar and the sign-in page, because a wordmark that exists three times drifts —
+ * which is exactly what happened to the gas forms' section headings.
  *
- * The composition is the point: the name in the display face at full weight,
- * and "for web" in Switzer 300 — a weight added to the font load for this,
- * since nothing lighter than 400 was being fetched. Thin, letter-spaced and
- * muted, it reads as an edition of the product rather than a second brand, and
- * it tells an engineer which GasPilot they are looking at without a sentence.
+ * The alignment is the fiddly part. The first attempt nested the logo and the
+ * name in their own centre-aligned box, so the outer baseline rule aligned
+ * "for web" to the bottom of that box rather than to the name's own baseline,
+ * and it sat visibly low. All three are now siblings of one baseline-aligned
+ * row, with only the logo opted out to centre — so the two pieces of text
+ * share a real baseline and need no nudging.
  */
 export default function PortalWordmark({ size = 'full' }) {
   const compact = size === 'compact';
 
   return (
-    <span className="flex items-baseline gap-2" style={{ lineHeight: 1 }}>
-      <span className="flex items-center gap-2">
-        <img
-          src="/logowebsite.png"
-          alt="GasPilot"
-          className={compact ? 'h-6 w-auto object-contain' : 'h-7 w-auto object-contain'}
-          style={{ alignSelf: 'center' }}
-        />
-        <span
-          className="font-display font-bold tracking-tight"
-          style={{ color: 'var(--gp-title)', fontSize: compact ? 19 : 21 }}
-        >
-          GasPilot
-        </span>
+    <span
+      style={{
+        display: 'inline-flex',
+        alignItems: 'baseline',
+        gap: 8,
+        lineHeight: 1,
+      }}
+    >
+      <img
+        src="/logowebsite.png"
+        alt="GasPilot"
+        style={{
+          height: compact ? 24 : 28,
+          width: 'auto',
+          objectFit: 'contain',
+          // The only thing that should not sit on the baseline.
+          alignSelf: 'center',
+        }}
+      />
+
+      <span
+        className="font-display font-bold tracking-tight"
+        style={{ color: 'var(--gp-title)', fontSize: compact ? 19 : 21 }}
+      >
+        GasPilot
       </span>
 
       <span
@@ -37,11 +49,7 @@ export default function PortalWordmark({ size = 'full' }) {
           fontWeight: 300,
           fontSize: compact ? 11.5 : 12.5,
           letterSpacing: '0.14em',
-          color: 'var(--gp-muted)',
-          // Sits on the wordmark's baseline rather than its box, so the two
-          // halves read as one lockup instead of two stacked things.
-          position: 'relative',
-          top: compact ? -1 : -1.5,
+          color: 'var(--gp-accent)',
           whiteSpace: 'nowrap',
         }}
       >

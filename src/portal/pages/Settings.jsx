@@ -99,9 +99,7 @@ export default function Settings() {
     <div className="p-6 max-w-[860px] mx-auto">
       <div className="mb-5">
         <h1 className="gp-h1">Settings</h1>
-        <p className="text-sm gp-muted mt-0.5">
-          {loading ? 'Loading…' : 'Tap any value to change it.'}
-        </p>
+        {loading && <p className="text-sm gp-muted mt-0.5">Loading…</p>}
       </div>
 
       {error && (
@@ -123,8 +121,7 @@ export default function Settings() {
         return (
           <section key={section.key} className="gp-card p-5 mb-4">
             <h2 className="gp-title" style={{ fontWeight: 600, fontSize: 16 }}>{section.title}</h2>
-            {section.note && <p className="text-sm gp-muted mt-0.5 mb-4">{section.note}</p>}
-            {!section.note && <div style={{ height: 12 }} />}
+            <div style={{ height: 14 }} />
 
             <div className={section.key === 'company' || section.key === 'you'
               ? 'grid gap-x-6 gap-y-4 sm:grid-cols-2'
@@ -162,9 +159,7 @@ export default function Settings() {
       {/* ── Branding ── */}
       <section className="gp-card p-5 mb-4">
         <h2 className="gp-title" style={{ fontWeight: 600, fontSize: 16 }}>Logo</h2>
-        <p className="text-sm gp-muted mt-0.5 mb-4">
-          Appears on your invoices, quotes and certificates.
-        </p>
+        <div style={{ height: 14 }} />
         {logoUrl ? (
           <img
             src={logoUrl}
@@ -174,32 +169,15 @@ export default function Settings() {
         ) : (
           <p className="text-sm gp-muted">No logo uploaded yet.</p>
         )}
-        <p className="text-xs gp-muted mt-3">
-          Change it in the app under Settings → Branding.
-        </p>
+        <p className="text-xs gp-muted mt-3">Change it in the app.</p>
       </section>
 
-      {/* ── Things that live elsewhere, named so they are not hunted for ── */}
       <section className="gp-card p-5">
         <h2 className="gp-title" style={{ fontWeight: 600, fontSize: 16 }}>Elsewhere</h2>
         <div className="mt-3 space-y-2 text-sm">
-          <p>
-            <Link to="/app/team" style={{ color: 'var(--gp-accent)' }}>Team and billing</Link>
-            <span className="gp-muted"> — workers, seats and your plan.</span>
-          </p>
-          <p>
-            <span className="gp-title">Your signature</span>
-            <span className="gp-muted"> — drawn in the app, where you have a finger.</span>
-          </p>
-          <p>
-            <span className="gp-title">Subscription</span>
-            <span className="gp-muted"> — managed in the app, under Settings → Subscription.</span>
-          </p>
+          <p><Link to="/app/team" style={{ color: 'var(--gp-accent)' }}>Team &amp; billing</Link></p>
+          <p className="gp-muted">Signature, subscription and your phone&rsquo;s own settings are in the app.</p>
         </div>
-        <p className="text-xs gp-muted mt-4">
-          Dark mode, notifications, offline mode and calendar sync are settings
-          on your phone, so they are not shown here.
-        </p>
       </section>
     </div>
   );

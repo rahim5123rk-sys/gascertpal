@@ -340,3 +340,35 @@
   cursor: pointer;
 }
 .gp-portal .gp-menu-item:hover { background: var(--gp-elevated); color: var(--gp-title); }
+
+/* ── Hint mark ─────────────────────────────────────────────────
+   A question mark beside a label, instead of a paragraph of
+   explanation under every field. Small and quiet: it is there for
+   the one row somebody is unsure about, not to be read down. */
+.gp-portal .gp-hint-mark {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0;
+  color: var(--gp-muted);
+  background: var(--gp-elevated);
+  border: 1px solid var(--gp-divider);
+  cursor: help;
+  flex: none;
+  padding: 0;
+}
+.gp-portal .gp-hint-mark:hover,
+.gp-portal .gp-hint-mark[aria-expanded='true'] {
+  color: #fff;
+  background: var(--gp-accent);
+  border-color: var(--gp-accent);
+}
+.gp-portal .gp-hint-mark:focus-visible {
+  outline: 2px solid var(--gp-accent);
+  outline-offset: 2px;
+}

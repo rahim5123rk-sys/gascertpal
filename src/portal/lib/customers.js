@@ -15,11 +15,14 @@ export const EDITABLE_FIELDS = {
   company_name: {label: 'Company', nullable: true},
   email: {label: 'Email', nullable: true, type: 'email'},
   phone: {label: 'Phone', nullable: true, type: 'tel'},
-  address_line_1: {label: 'Address line 1'},
+  // Nullable for the same reason the create path is: '' sits inside the
+  // partial unique index on (company, name, address_line_1) and makes a
+  // placeholder name unusable more than once.
+  address_line_1: {label: 'Address line 1', nullable: true},
   address_line_2: {label: 'Address line 2', nullable: true},
   city: {label: 'City', nullable: true},
   region: {label: 'County', nullable: true},
-  postal_code: {label: 'Postcode', uppercase: true},
+  postal_code: {label: 'Postcode', uppercase: true, nullable: true},
 };
 
 /** The parts `address` is built from, in the order the app joins them. */

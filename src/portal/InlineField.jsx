@@ -1,6 +1,47 @@
 import { useEffect, useRef, useState } from 'react';
 
 /**
+ * A hint behind a question mark, rather than a line of explanatory text under
+ * every single field. A form that explains itself at every row reads as though
+ * it does not trust the labels — and nine of those paragraphs stacked down a
+ * settings page is noise, not help. The mark is there for the one field
+ * somebody is actually unsure about.
+ */
+function HintMark({ hint }) {
+  const [open, setOpen] = useState(false);
+  if (!hint) return null;
+
+  return (
+    <span style={{ position: 'relative', display: 'inline-flex' }}>
+      <button
+        type="button"
+        className="gp-hint-mark"
+        aria-label={open ? 'Hide explanation' : 'What is this?'}
+        aria-expanded={open}
+        onClick={() => setOpen(o => !o)}
+      >
+        ?
+      </button>
+      {open && (
+        <span
+          role="note"
+          className="gp-card"
+          style={{
+            position: 'absolute', left: '50%', top: 'calc(100% + 6px)',
+            transform: 'translateX(-50%)',
+            width: 210, padding: '8px 10px', zIndex: 30,
+            fontSize: 12.5, lineHeight: 1.45, fontWeight: 400,
+            color: 'var(--gp-body)', letterSpacing: 0, textTransform: 'none',
+          }}
+        >
+          {hint}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/**
  * One value, edited in place.
  *
  * Presentational: it owns the interaction and nothing else. The caller decides
@@ -52,8 +93,10 @@ export default function InlineField({
     return (
       <div className="flex items-start justify-between gap-4">
         <div>
-          <p className="gp-title text-sm" style={{ fontWeight: 600 }}>{label}</p>
-          {hint && <p className="text-xs gp-muted mt-0.5">{hint}</p>}
+          <p className="gp-title text-sm flex items-center gap-1.5" style={{ fontWeight: 600 }}>
+            {label}
+            <HintMark hint={hint} />
+          </p>
           {error && (
             <p className="text-xs mt-0.5" style={{ color: 'var(--gp-danger)' }} role="status">
               {error}
@@ -77,7 +120,10 @@ export default function InlineField({
 
   return (
     <div>
-      <p className="gp-label" style={{ marginBottom: 2 }}>{label}</p>
+      <p className="gp-label flex items-center gap-1.5" style={{ marginBottom: 2 }}>
+        {label}
+        <HintMark hint={hint} />
+      </p>
 
       {editing ? (
         <>
@@ -124,19 +170,16 @@ export default function InlineField({
           )}
         </>
       ) : (
-        <>
-          <button
-            type="button"
-            className="gp-editable"
-            title={`Edit ${label.toLowerCase()}`}
-            onClick={() => { setDraft(display); setError(null); setEditing(true); }}
-          >
-            {display
-              ? <span className="gp-title" style={{ whiteSpace: 'pre-wrap' }}>{display}</span>
-              : <span className="gp-muted">{placeholder ?? `Add ${label.toLowerCase()}`}</span>}
-          </button>
-          {hint && <p className="text-xs gp-muted mt-0.5">{hint}</p>}
-        </>
+        <button
+          type="button"
+          className="gp-editable"
+          title={`Edit ${label.toLowerCase()}`}
+          onClick={() => { setDraft(display); setError(null); setEditing(true); }}
+        >
+          {display
+            ? <span className="gp-title" style={{ whiteSpace: 'pre-wrap' }}>{display}</span>
+            : <span className="gp-muted">{placeholder ?? `Add ${label.toLowerCase()}`}</span>}
+        </button>
       )}
     </div>
   );

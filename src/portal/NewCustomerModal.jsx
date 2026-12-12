@@ -47,7 +47,11 @@ export default function NewCustomerModal({ companyId, onClose, onCreated }) {
         company_id: companyId,
         name: form.name.trim() || form.company_name.trim(),
         company_name: form.company_name.trim() || null,
-        address_line_1: form.address_line_1.trim(),
+        // Null, not '': a partial unique index covers
+        // (company, name, address_line_1) only WHERE address_line_1 IS NOT
+        // NULL, and '' is not null — so a placeholder name like "Homeowner"
+        // with no address could be saved exactly once per company.
+        address_line_1: form.address_line_1.trim() || null,
         address_line_2: form.address_line_2.trim() || null,
         city: form.city.trim() || null,
         region: form.region.trim() || null,
