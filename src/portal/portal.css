@@ -234,3 +234,29 @@
   border-color: var(--gp-divider);
   background-color: var(--gp-elevated);
 }
+
+/* ── Editable field ────────────────────────────────────────────
+   A value you can change has to look changeable without looking
+   like a button: the dotted underline appears on hover and focus,
+   so a read-only glance at a customer stays calm. */
+.gp-portal .gp-editable {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 3px 0;
+  font-size: 14px;
+  line-height: 1.45;
+  background: none;
+  border: 0;
+  border-bottom: 1px dashed transparent;
+  cursor: text;
+}
+.gp-portal .gp-editable:hover,
+.gp-portal .gp-editable:focus-visible {
+  border-bottom-color: var(--gp-accent);
+}
+.gp-portal .gp-editable:focus-visible {
+  outline: 2px solid var(--gp-accent);
+  outline-offset: 3px;
+  border-radius: 3px;
+}

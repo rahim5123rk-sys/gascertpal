@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useOutletContext } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
+import EditableField from '../EditableField';
 import {
   documentLabel,
   formatMoney,
@@ -28,6 +29,17 @@ export default function Customers() {
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState(null);
 
+  /**
+   * Fold a saved patch into the loaded list.
+   *
+   * The whole patch, not just the edited field: changing an address part also
+   * rewrites the combined `address` string, and the copy on screen has to
+   * match what is now in the row.
+   */
+  const applyCustomerPatch = (id, patch) => setCustomers(
+    list => list.map(c => (c.id === id ? {...c, ...patch} : c)),
+  );
+
   useEffect(() => {
     if (!profile?.company_id) return;
     let cancelled = false;
@@ -40,7 +52,7 @@ export default function Customers() {
         // selecting a customer instant instead of a round trip each time.
         const [c, d, j] = await Promise.all([
           supabase.from('customers')
-            .select('id, name, company_name, email, phone, address_line_1, city, postal_code, created_at')
+            .select('id, name, company_name, email, phone, address_line_1, address_line_2, city, region, postal_code, address, created_at')
             .eq('company_id', profile.company_id)
             .order('name', { ascending: true })
             .limit(2000),
@@ -158,19 +170,43 @@ export default function Customers() {
         {selected ? (
           <div className="space-y-4">
             <div className="gp-card p-5">
-              <h2 className="gp-h1" style={{ fontSize: 18 }}>{selected.name || '(unnamed)'}</h2>
-              {selected.company_name && (
-                <p className="text-sm gp-muted">{selected.company_name}</p>
-              )}
-              <div className="grid gap-x-6 gap-y-2 mt-4 sm:grid-cols-2 text-sm">
-                <Field label="Email" value={selected.email} />
-                <Field label="Phone" value={selected.phone} />
-                <Field
-                  label="Address"
-                  value={[selected.address_line_1, selected.city, selected.postal_code]
-                    .filter(Boolean).join(', ')}
-                />
-                <Field label="Added" value={fmtDate(selected.created_at)} />
+              <div className="flex items-baseline justify-between gap-3">
+                <h2 className="gp-h1" style={{ fontSize: 18 }}>
+                  {selected.name || '(unnamed)'}
+                </h2>
+                <span className="text-xs gp-muted">
+                  Added {fmtDate(selected.created_at)}
+                </span>
+              </div>
+
+              {/* Each field saves on its own. Correcting a postcode should not
+                  mean re-submitting nine fields and wondering which of them
+                  you have just overwritten. */}
+              <p className="text-xs gp-muted mt-1">Tap any detail to change it.</p>
+
+              <div className="grid gap-x-6 gap-y-3 mt-4 sm:grid-cols-2">
+                {['name', 'company_name', 'email', 'phone'].map(field => (
+                  <EditableField
+                    key={field}
+                    field={field}
+                    customer={selected}
+                    onSaved={patch => applyCustomerPatch(selected.id, patch)}
+                  />
+                ))}
+              </div>
+
+              <div
+                className="grid gap-x-6 gap-y-3 mt-4 pt-4 sm:grid-cols-2"
+                style={{ borderTop: '1px solid var(--gp-divider)' }}
+              >
+                {['address_line_1', 'address_line_2', 'city', 'region', 'postal_code'].map(field => (
+                  <EditableField
+                    key={field}
+                    field={field}
+                    customer={selected}
+                    onSaved={patch => applyCustomerPatch(selected.id, patch)}
+                  />
+                ))}
               </div>
 
               <div className="flex flex-wrap gap-5 mt-5 pt-4" style={{ borderTop: '1px solid var(--gp-divider)' }}>
