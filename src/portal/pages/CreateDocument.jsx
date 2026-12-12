@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useOutletContext, useParams } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
-import { computeDocumentTotals, formatMoney } from '../lib/documents';
+import { computeDocumentTotals, documentLabel, formatMoney, isGasForm } from '../lib/documents';
 import { buildDocumentHtml } from '../appTemplate/invoiceHtml.ts';
 import EmailDocumentModal from '../EmailDocumentModal';
 import CustomerPicker from '../CustomerPicker';
@@ -60,6 +60,11 @@ export default function CreateDocument() {
   // writing its own value would destroy whatever the app put there.
   const [existingJobId, setExistingJobId] = useState(null);
   const [existingJobAddress, setExistingJobAddress] = useState(undefined);
+  // The app loads this from the row and writes it back. Hardcoding false here
+  // silently switched Xero sync off for any invoice edited on the web.
+  const [syncToXero, setSyncToXero] = useState(false);
+  // A gas form must never be loaded into this screen; see the guard below.
+  const [wrongKind, setWrongKind] = useState(null);
 
   const descRefs = useRef([]);
 
@@ -71,14 +76,26 @@ export default function CreateDocument() {
       try {
         const { data, error: qErr } = await supabase
           .from('documents')
-          .select('id, type, reference, status, issue_date, date, expiry_date, items, discount_percent, notes, payment_info, customer_id, job_id, job_address')
+          .select('id, type, reference, status, issue_date, date, expiry_date, items, discount_percent, notes, payment_info, customer_id, job_id, job_address, sync_to_xero')
           .eq('id', editId)
           .maybeSingle();
         if (qErr) throw qErr;
         if (!data) throw new Error('That document could not be found.');
         if (cancelled) return;
 
+        // A certificate keeps its whole locked payload in payment_info, and
+        // this screen would load that into the payment-instructions box and
+        // write it back mangled with type overwritten to "invoice" —
+        // destroying the certificate. The Edit buttons never offer it, but the
+        // route is reachable by a typed or stale URL, so refuse here.
+        if (isGasForm(data)) {
+          setWrongKind(data);
+          setLoadingDoc(false);
+          return;
+        }
+
         setLoadedType(data.type);
+        setSyncToXero(!!data.sync_to_xero);
         setExistingJobId(data.job_id ?? null);
         setExistingJobAddress(data.job_address ?? null);
         setReference(data.reference ?? '');
@@ -336,7 +353,9 @@ export default function CreateDocument() {
         total: computed.grandTotal,
         notes: notes || null,
         payment_info: paymentInfo || null,
-        sync_to_xero: false,
+        // Preserved rather than reset: an invoice set to sync in the app
+        // must keep syncing after a web edit.
+        sync_to_xero: isEditing ? syncToXero : false,
       };
 
       const write = isEditing
@@ -375,6 +394,31 @@ export default function CreateDocument() {
       onClose={() => setEmailAfterSave(false)}
     />
   ) : null;
+
+  if (wrongKind) {
+    return (
+      <div className="p-6 max-w-[640px] mx-auto">
+        <div className="gp-card p-6">
+          <h1 className="gp-h1">{documentLabel(wrongKind)} can’t be edited here</h1>
+          <p className="text-sm gp-muted mt-2">
+            Certificates are filled in on the app, where the form and the
+            signature live. Nothing has been changed.
+          </p>
+          <div className="flex flex-wrap gap-2 mt-5">
+            <button
+              className="gp-btn gp-btn-primary"
+              onClick={() => navigate(`/app/documents/${wrongKind.id}`)}
+            >
+              View it instead
+            </button>
+            <button className="gp-btn gp-btn-ghost" onClick={() => navigate('/app/documents')}>
+              Back to certificates
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (saved) {
     return (
