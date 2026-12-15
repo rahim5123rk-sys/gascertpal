@@ -99,14 +99,16 @@ export default function Navbar() {
                 "Sign in" said nothing about what you would be signing in to —
                 an engineer had no way of knowing GasPilot runs in a browser at
                 all, which is the one fact this button exists to carry. The
-                thin accented "for web" matches the portal's own wordmark. */}
+                thin accented "for web" matches the portal's own wordmark —
+                which it only could once the site had an accent to match. It
+                was grey while the marketing palette was monochrome. */}
             <Link
               to="/app"
               className="rounded-full border border-[var(--border)] px-4 py-1.5 text-[13px] text-[var(--fg)] hover:border-[var(--border-hover)] hover:bg-[var(--bg-surface)] transition-colors whitespace-nowrap"
             >
               <span className="font-semibold">GasPilot</span>
               <span
-                className="ml-1.5 font-light tracking-[0.12em] text-[11px] text-[var(--fg-muted)]"
+                className="ml-1.5 font-light tracking-[0.12em] text-[11px] text-[var(--accent)]"
                 style={{ fontFamily: "'Switzer', system-ui, sans-serif" }}
               >
                 for&nbsp;web
