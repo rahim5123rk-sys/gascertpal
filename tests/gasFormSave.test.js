@@ -134,3 +134,46 @@ test('the locked payload is the shape the templates read', () => {
   assert.ok(payload.company);
   assert.ok(payload.engineer);
 });
+
+// ─── Only the two forms this screen understands ─────────────────
+
+test('a certificate is typed as its own kind, not a synonym', async () => {
+  // documents.type is what documentKind() matches against GAS_FORM_KINDS. A
+  // certificate saved under any other string stops reading as a gas form:
+  // it drops off the filtered list and the app cannot find it. The app writes
+  // type: 'cp12' and type: 'service_record'.
+  const { FORM_KINDS } = await import('../src/portal/gasForms/defaults.js');
+  const { GAS_FORM_KINDS } = await import('../src/portal/lib/documents.js');
+
+  for (const config of Object.values(FORM_KINDS)) {
+    assert.equal(config.documentType, config.kind,
+                 `${config.kind} writes documents.type as "${config.documentType}"`);
+    assert.ok(GAS_FORM_KINDS.has(config.documentType),
+              `"${config.documentType}" is not recognised as a gas form`);
+  }
+});
+
+test('the web form admits only the two kinds it knows the questions for', async () => {
+  const { isEditableKind, ALL_GAS_KINDS } = await import('../src/portal/gasForms/defaults.js');
+
+  assert.equal(isEditableKind('cp12'), true);
+  assert.equal(isEditableKind('service_record'), true);
+
+  // The other five are single-appliance forms with their own field sets.
+  // Opening one in the CP12 form would ask the wrong questions and save a
+  // mangled payload over a real certificate.
+  for (const kind of ['commissioning', 'decommissioning', 'warning_notice',
+                      'breakdown_report', 'installation_cert']) {
+    assert.equal(isEditableKind(kind), false, `${kind} must not be editable here`);
+    assert.ok(ALL_GAS_KINDS[kind], `${kind} needs a name for the refusal message`);
+  }
+});
+
+test('every gas form the app makes has a name to refuse by', async () => {
+  const { ALL_GAS_KINDS } = await import('../src/portal/gasForms/defaults.js');
+  const { GAS_FORM_KINDS } = await import('../src/portal/lib/documents.js');
+
+  for (const kind of GAS_FORM_KINDS) {
+    assert.ok(ALL_GAS_KINDS[kind], `${kind} would be refused as "That certificate"`);
+  }
+});

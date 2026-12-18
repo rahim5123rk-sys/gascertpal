@@ -171,7 +171,10 @@ export default function DocumentView() {
    * in the app, so the templates receive what they expect.
    */
   /** A service record is the only form a certificate can be carried over from. */
-  const isServiceRecord = gasForm && (payload?.kind ?? documentKind(doc)) === 'service_record';
+  const gasKind = gasForm ? (payload?.kind ?? documentKind(doc)) : null;
+  const isServiceRecord = gasKind === 'service_record';
+  /** Only the two forms the web screen knows the questions for. */
+  const canEditOnWeb = !gasForm || gasKind === 'cp12' || gasKind === 'service_record';
 
   const gasHtml = useMemo(() => {
     if (!doc || !isGasForm(doc) || !payload?.pdfData) return null;
@@ -270,12 +273,14 @@ export default function DocumentView() {
               onChanged={next => setDoc(current => ({...current, status: next}))}
             />
           )}
-          <button
-            className="gp-btn gp-btn-ghost"
-            onClick={() => navigate(gasForm ? `/app/gas/${doc.id}/edit` : `/app/edit/${doc.id}`)}
-          >
-            Edit
-          </button>
+          {canEditOnWeb && (
+            <button
+              className="gp-btn gp-btn-ghost"
+              onClick={() => navigate(gasForm ? `/app/gas/${doc.id}/edit` : `/app/edit/${doc.id}`)}
+            >
+              Edit
+            </button>
+          )}
 
           {/* The fifteen-services-that-should-have-been-certificates case.
               Everything measured at the property carries across; the questions

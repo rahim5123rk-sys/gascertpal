@@ -11,7 +11,8 @@ import {
   componentChecksFor, safetyTestsFor,
 } from '../gasForms/schema.js';
 import {
-  FORM_KINDS, emptyPayloadFor, emptyCp12Appliance, emptyServiceAppliance,
+  ALL_GAS_KINDS, FORM_KINDS, isEditableKind,
+  emptyPayloadFor, emptyCp12Appliance, emptyServiceAppliance,
 } from '../gasForms/defaults.js';
 import { serviceRecordToCp12, unansweredAfterConversion } from '../gasForms/convert.js';
 import {
@@ -114,7 +115,17 @@ export default function CreateGasForm() {
         if (cancelled) return;
 
         if (editId) {
-          setKind(payload.kind ?? 'cp12');
+          const loaded = payload.kind ?? 'cp12';
+          // Rendering a commissioning certificate through the CP12 form would
+          // show the wrong questions and save a mangled payload over a real
+          // document. Refuse rather than guess.
+          if (!isEditableKind(loaded)) {
+            throw new Error(
+              `${ALL_GAS_KINDS[loaded] ?? 'That certificate'} cannot be edited on the web yet — ` +
+              'open it in the app. Only gas safety certificates and service records are editable here.',
+            );
+          }
+          setKind(loaded);
           setData(payload.pdfData);
           setReference(row.reference ?? '');
         } else {

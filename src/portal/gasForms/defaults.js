@@ -11,12 +11,28 @@ import {
   EMPTY_SERVICE_APPLIANCE, EMPTY_SERVICE_FINAL_INFO,
 } from '../appTemplate/types/serviceRecord.ts';
 
+/**
+ * The two forms this screen can write.
+ *
+ * `documentType` is the value that goes in documents.type, and it is the kind
+ * itself — not a prettier synonym. The portal's own documentKind() matches on
+ * that column against GAS_FORM_KINDS, so a certificate saved under any other
+ * string stops being recognised as a gas form: it drops off the filtered list
+ * and the app cannot find it either.
+ *
+ * The other five gas forms — commissioning, decommissioning, warning notice,
+ * breakdown report, installation certificate — are deliberately absent. They
+ * are single-appliance forms with their own field sets, and rendering one of
+ * them through this screen would show the wrong questions and save a mangled
+ * payload over a real certificate. CreateGasForm refuses them rather than
+ * guessing; see the editable check below.
+ */
 export const FORM_KINDS = {
   cp12: {
     kind: 'cp12',
     label: 'Gas Safety Certificate',
     short: 'CP12',
-    documentType: 'gas_safety_certificate',
+    documentType: 'cp12',
   },
   service_record: {
     kind: 'service_record',
@@ -25,6 +41,22 @@ export const FORM_KINDS = {
     documentType: 'service_record',
   },
 };
+
+/** Every gas form the app can produce, editable here or not. */
+export const ALL_GAS_KINDS = {
+  cp12: 'Gas Safety Certificate',
+  service_record: 'Service Record',
+  commissioning: 'Commissioning Certificate',
+  decommissioning: 'Decommissioning Certificate',
+  warning_notice: 'Warning Notice',
+  breakdown_report: 'Breakdown Report',
+  installation_cert: 'Installation Certificate',
+};
+
+/** Whether this screen knows the questions that form asks. */
+export function isEditableKind(kind) {
+  return Object.prototype.hasOwnProperty.call(FORM_KINDS, kind);
+}
 
 const newId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
