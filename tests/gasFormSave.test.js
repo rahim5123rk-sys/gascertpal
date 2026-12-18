@@ -1,0 +1,136 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  buildGasDocumentRow, buildGasDocumentUpdate, buildLockedPayload,
+  customerSnapshotFrom, expiryDateFrom,
+} from '../src/portal/gasForms/save.js';
+
+/**
+ * The row the portal writes has to be the row the app writes.
+ *
+ * A certificate created on a laptop is opened, emailed and renewed on a phone.
+ * If the shape differs the app does not error — it renders a blank document,
+ * or loses the row off a filtered list, which is discovered by a landlord.
+ */
+const base = {
+  kind: 'cp12',
+  documentType: 'gas_safety_certificate',
+  payload: { kind: 'cp12', version: 1, pdfData: { landlordName: 'A Patel' } },
+  companyId: 'co-1',
+  userId: 'user-1',
+  certRef: 'REF-0042',
+  expiryDate: '2027-12-18T00:00:00.000Z',
+  label: 'Gas Safety Certificate',
+  now: new Date('2026-12-18T10:30:00.000Z'),
+};
+
+test('the row carries every column the app writes', () => {
+  const row = buildGasDocumentRow(base);
+  const expected = [
+    'company_id', 'user_id', 'type', 'number', 'reference', 'date', 'expiry_date',
+    'status', 'job_id', 'customer_id', 'customer_snapshot', 'items', 'subtotal',
+    'discount_percent', 'total', 'notes', 'payment_info',
+  ];
+  assert.deepEqual(Object.keys(row).sort(), expected.sort());
+});
+
+test('a certificate is Sent, has no money on it, and keeps its payload as text', () => {
+  const row = buildGasDocumentRow(base);
+  assert.equal(row.status, 'Sent');
+  assert.equal(row.total, 0);
+  assert.equal(row.subtotal, 0);
+  assert.deepEqual(row.items, []);
+  // The column is text in the app and parsed with JSON.parse on the way out.
+  assert.equal(typeof row.payment_info, 'string');
+  assert.deepEqual(JSON.parse(row.payment_info), base.payload);
+});
+
+test('the note names the form, as the app does', () => {
+  assert.equal(buildGasDocumentRow(base).notes, 'Gas Safety Certificate (locked snapshot)');
+});
+
+test('it refuses to write a certificate missing what identifies it', () => {
+  assert.throws(() => buildGasDocumentRow({ ...base, companyId: '' }), /company/i);
+  assert.throws(() => buildGasDocumentRow({ ...base, userId: '' }), /engineer/i);
+  assert.throws(() => buildGasDocumentRow({ ...base, certRef: '' }), /reference/i);
+});
+
+test('a missing expiry is null, not an empty string', () => {
+  assert.equal(buildGasDocumentRow({ ...base, expiryDate: '' }).expiry_date, null);
+});
+
+// ─── Editing ────────────────────────────────────────────────────
+
+test('editing never moves the reference, the number or the issue date', () => {
+  // A correction is not a reissue. The certificate was handed over under that
+  // reference on that date.
+  const update = buildGasDocumentUpdate({ payload: base.payload, expiryDate: '2028-01-01' });
+  assert.ok(!('reference' in update));
+  assert.ok(!('number' in update));
+  assert.ok(!('date' in update));
+  assert.ok(!('type' in update));
+  assert.ok(!('status' in update));
+});
+
+test('editing leaves out what it was not asked to change', () => {
+  const update = buildGasDocumentUpdate({ payload: base.payload });
+  assert.deepEqual(Object.keys(update), ['payment_info']);
+});
+
+// ─── Landlord and property stay apart ───────────────────────────
+
+test('the snapshot takes the landlord, never the property', () => {
+  const snapshot = customerSnapshotFrom('cp12', {
+    landlordName: 'A Patel',
+    landlordAddress: '9 High Street, Leeds',
+    landlordEmail: 'a@example.com',
+    propertyAddress: '22 Brickfields Road, Worcester',
+  });
+
+  assert.equal(snapshot.name, 'A Patel');
+  assert.equal(snapshot.address, '9 High Street, Leeds');
+  assert.notEqual(snapshot.address, '22 Brickfields Road, Worcester');
+});
+
+test('a service record snapshots its customer', () => {
+  const snapshot = customerSnapshotFrom('service_record', {
+    customerName: 'Mrs Okafor',
+    customerAddress: '2 Elm Road',
+    propertyAddress: '2 Elm Road',
+  });
+  assert.equal(snapshot.name, 'Mrs Okafor');
+  assert.equal(snapshot.address, '2 Elm Road');
+});
+
+// ─── Expiry ─────────────────────────────────────────────────────
+
+test('the expiry comes from the form\'s own renewal date', () => {
+  assert.equal(expiryDateFrom('cp12', { nextDueDate: '2027-12-18' }),
+               new Date('2027-12-18').toISOString());
+  assert.equal(expiryDateFrom('service_record', { nextInspectionDate: '2027-06-01' }),
+               new Date('2027-06-01').toISOString());
+});
+
+test('an unset or unparseable renewal date is null, not Invalid Date', () => {
+  assert.equal(expiryDateFrom('cp12', {}), null);
+  assert.equal(expiryDateFrom('cp12', { nextDueDate: 'soon' }), null);
+});
+
+// ─── The payload wrapper ────────────────────────────────────────
+
+test('the locked payload is the shape the templates read', () => {
+  const payload = buildLockedPayload({
+    kind: 'cp12',
+    pdfData: { landlordName: 'A Patel' },
+    company: { name: 'Blue Flame' },
+    engineer: { name: 'R Khan' },
+    savedAt: new Date('2026-12-18T10:30:00.000Z'),
+  });
+
+  assert.equal(payload.kind, 'cp12');
+  assert.equal(payload.version, 1);
+  assert.equal(payload.savedAt, '2026-12-18T10:30:00.000Z');
+  assert.ok(payload.pdfData);
+  assert.ok(payload.company);
+  assert.ok(payload.engineer);
+});

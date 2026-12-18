@@ -161,10 +161,15 @@ export default function DocumentList({ mode }) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {isBilling && (
+          {isBilling ? (
             <>
               <Link to="/app/new/invoice" className="gp-btn gp-btn-primary">New invoice</Link>
               <Link to="/app/new/quote" className="gp-btn gp-btn-ghost">New quote</Link>
+            </>
+          ) : (
+            <>
+              <Link to="/app/new/cp12" className="gp-btn gp-btn-primary">New certificate</Link>
+              <Link to="/app/new/service-record" className="gp-btn gp-btn-ghost">New service record</Link>
             </>
           )}
           <input

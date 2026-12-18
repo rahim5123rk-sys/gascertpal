@@ -170,6 +170,9 @@ export default function DocumentView() {
    * company and engineer are assembled exactly as getCompanyAndEngineer does
    * in the app, so the templates receive what they expect.
    */
+  /** A service record is the only form a certificate can be carried over from. */
+  const isServiceRecord = gasForm && (payload?.kind ?? documentKind(doc)) === 'service_record';
+
   const gasHtml = useMemo(() => {
     if (!doc || !isGasForm(doc) || !payload?.pdfData) return null;
     const kind = payload.kind ?? documentKind(doc);
@@ -267,12 +270,22 @@ export default function DocumentView() {
               onChanged={next => setDoc(current => ({...current, status: next}))}
             />
           )}
-          {!gasForm && (
+          <button
+            className="gp-btn gp-btn-ghost"
+            onClick={() => navigate(gasForm ? `/app/gas/${doc.id}/edit` : `/app/edit/${doc.id}`)}
+          >
+            Edit
+          </button>
+
+          {/* The fifteen-services-that-should-have-been-certificates case.
+              Everything measured at the property carries across; the questions
+              a service record never asked arrive blank for answering. */}
+          {isServiceRecord && (
             <button
               className="gp-btn gp-btn-ghost"
-              onClick={() => navigate(`/app/edit/${doc.id}`)}
+              onClick={() => navigate(`/app/new/cp12?from=${doc.id}`)}
             >
-              Edit
+              Create gas certificate from this
             </button>
           )}
           <button className="gp-btn gp-btn-ghost" onClick={() => setEmailing(true)}>

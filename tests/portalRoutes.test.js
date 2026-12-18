@@ -72,3 +72,27 @@ test('the session check cannot hang forever', () => {
     'the timeout must be cleared on unmount',
   );
 });
+
+test('the certificate routes outrank the generic create route', () => {
+  // React Router ranks a static segment above a dynamic one, so /app/new/cp12
+  // reaches the gas form rather than the invoice screen. If the generic route
+  // were ever moved above these, certificates would silently open the invoice
+  // editor — which is the bug the gas-form guard in CreateDocument exists for.
+  const source = readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
+
+  for (const path of ['new/cp12', 'new/service-record', 'gas/:id/edit']) {
+    assert.match(source, new RegExp(`path="${path.replace(/[:/]/g, m => '\\' + m)}"`),
+                 `no route for ${path}`);
+  }
+
+  assert.ok(source.indexOf('path="new/cp12"') < source.indexOf('path="new/:kind"'),
+            'the generic create route has been moved above the certificate routes');
+});
+
+test('every gas form route renders the gas form screen', () => {
+  const source = readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
+  for (const path of ['new/cp12', 'new/service-record', 'gas/:id/edit']) {
+    const line = source.split('\n').find(l => l.includes(`path="${path}"`));
+    assert.ok(line.includes('<PortalGasForm />'), `${path} does not render the gas form`);
+  }
+});

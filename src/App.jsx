@@ -26,6 +26,7 @@ const PortalDiary = lazy(() => import('./portal/pages/Diary'))
 const PortalDocuments = lazy(() => import('./portal/pages/DocumentList'))
 const PortalCustomers = lazy(() => import('./portal/pages/Customers'))
 const PortalCreate = lazy(() => import('./portal/pages/CreateDocument'))
+const PortalGasForm = lazy(() => import('./portal/pages/CreateGasForm'))
 const PortalView = lazy(() => import('./portal/pages/DocumentView'))
 const PortalTeam = lazy(() => import('./portal/pages/Team'))
 const PortalCreateJob = lazy(() => import('./portal/pages/CreateJob'))
@@ -71,6 +72,13 @@ function App() {
             <Route path="documents" element={<PortalDocuments mode="gas" />} />
             <Route path="invoices" element={<PortalDocuments mode="billing" />} />
             <Route path="customers" element={<PortalCustomers />} />
+            {/* The certificate routes sit above the generic ones: a static
+                segment outranks a dynamic one in React Router, so new/cp12
+                reaches the gas form rather than the invoice screen. */}
+            <Route path="new/cp12" element={<PortalGasForm />} />
+            <Route path="new/service-record" element={<PortalGasForm />} />
+            <Route path="gas/:id/edit" element={<PortalGasForm />} />
+
             <Route path="new/:kind" element={<PortalCreate />} />
             <Route path="edit/:id" element={<PortalCreate />} />
             <Route path="documents/:id" element={<PortalView />} />
