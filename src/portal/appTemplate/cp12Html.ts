@@ -63,6 +63,12 @@ export interface CP12PdfData {
   // Final checks
   finalChecks: CP12FinalChecks;
 
+  // Received by — left blank unless the engineer fills it in. The template
+  // used to print the landlord's name and the inspection date here, which
+  // asserts a handover that may not have happened.
+  receivedByName?: string;
+  receivedByDate?: string;
+
   // Review / sign
   inspectionDate: string;
   nextDueDate: string;
