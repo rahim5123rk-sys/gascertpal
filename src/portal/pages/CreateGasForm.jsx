@@ -3,7 +3,7 @@ import { useNavigate, useOutletContext, useParams, useSearchParams } from 'react
 import { supabase } from '../../lib/supabase';
 import { buildGasFormHtml, hasGasTemplate } from '../appTemplate/gasRegistry.js';
 import { resolveLogoUrl } from '../lib/companyLogo';
-import { Fields, Section, TextField, NotesField } from '../gasForms/Fields.jsx';
+import { Fields, Section, TextField } from '../gasForms/Fields.jsx';
 import {
   CP12_APPLIANCE_SECTIONS, CP12_FINAL_SECTIONS, CP12_RECEIPT_FIELDS,
   SERVICE_APPLIANCE_IDENTIFICATION, SERVICE_APPLIANCE_READINGS,
@@ -17,6 +17,9 @@ import {
 import {
   applyBoilerDefaults, serviceRecordToCp12, unansweredAfterConversion,
 } from '../gasForms/convert.js';
+import {
+  joinAddress, joinStreetOnly, splitAddress, splitStreetOnly,
+} from '../gasForms/address.js';
 import {
   buildGasDocumentRow, buildGasDocumentUpdate, buildLockedPayload,
   customerSnapshotFrom, expiryDateFrom,
@@ -61,6 +64,16 @@ export default function CreateGasForm() {
   const [carriedOver, setCarriedOver] = useState(null);
   const [showPreview, setShowPreview] = useState(false);
   const [dirty, setDirty] = useState(false);
+  /**
+   * The address, in the four parts the app collects.
+   *
+   * The payload carries one joined string, so these are the editing surface
+   * and every change writes the join straight back into it. Kept beside the
+   * payload rather than inside it so the saved shape stays exactly what the
+   * app writes and reads.
+   */
+  const [propertyParts, setPropertyParts] = useState(() => splitAddress(''));
+  const [landlordParts, setLandlordParts] = useState(() => splitStreetOnly(''));
   /** Set once the engineer types a renewal date themselves; we stop moving it. */
   const [renewalOverridden, setRenewalOverridden] = useState(false);
 
@@ -132,6 +145,7 @@ export default function CreateGasForm() {
           }
           setKind(loaded);
           setData(payload.pdfData);
+          setAddressPartsFrom(loaded, payload.pdfData);
           setReference(row.reference ?? '');
         } else {
           // Converting. Only a service record has anything to give a CP12.
@@ -141,6 +155,7 @@ export default function CreateGasForm() {
           const converted = serviceRecordToCp12(payload.pdfData);
           setKind('cp12');
           setData(converted);
+          setAddressPartsFrom('cp12', converted);
           setCarriedOver({
             from: row.reference ?? 'the service record',
             gaps: unansweredAfterConversion(converted),
@@ -153,7 +168,42 @@ export default function CreateGasForm() {
       }
     })();
     return () => { cancelled = true; };
-  }, [editId, convertFrom]);
+  }, [editId, convertFrom, setAddressPartsFrom]);
+
+  /** Pull the four-part addresses back out of a payload's joined strings. */
+  const setAddressPartsFrom = useCallback((loadedKind, pdfData) => {
+    setPropertyParts(splitAddress(pdfData?.propertyAddress));
+    setLandlordParts(loadedKind === 'cp12'
+      ? splitStreetOnly(pdfData?.landlordAddress, pdfData?.landlordCity, pdfData?.landlordPostcode)
+      : splitStreetOnly(pdfData?.customerAddress));
+  }, []);
+
+  const setPropertyPart = useCallback((key, value) => {
+    setDirty(true);
+    setPropertyParts(parts => {
+      const next = { ...parts, [key]: value };
+      setData(d => ({ ...d, propertyAddress: joinAddress(next) }));
+      return next;
+    });
+  }, []);
+
+  const setLandlordPart = useCallback((key, value) => {
+    setDirty(true);
+    setLandlordParts(parts => {
+      const next = { ...parts, [key]: value };
+      setData(d => (isCp12
+        ? {
+            ...d,
+            landlordAddress: joinStreetOnly(next),
+            landlordCity: next.city,
+            landlordPostcode: next.postCode,
+          }
+        // A service record has no separate city or postcode, so the whole
+        // thing goes into the one field the app writes.
+        : { ...d, customerAddress: joinAddress(next) }));
+      return next;
+    });
+  }, [isCp12]);
 
   // ── Editing the payload ──
   const setField = useCallback((key, value) => {
@@ -419,17 +469,20 @@ export default function CreateGasForm() {
                      onChange={v => setField(isCp12 ? 'landlordName' : 'customerName', v)} />
           <TextField label="Company" value={data[isCp12 ? 'landlordCompany' : 'customerCompany']}
                      onChange={v => setField(isCp12 ? 'landlordCompany' : 'customerCompany', v)} />
-          <NotesField label="Address" value={data[isCp12 ? 'landlordAddress' : 'customerAddress']}
-                      placeholder="Where the landlord lives — not the property"
-                      onChange={v => setField(isCp12 ? 'landlordAddress' : 'customerAddress', v)} />
-          {isCp12 && (
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-              <TextField label="Town / City" value={data.landlordCity}
-                         onChange={v => setField('landlordCity', v)} />
-              <TextField label="Postcode" value={data.landlordPostcode}
-                         onChange={v => setField('landlordPostcode', v)} />
-            </div>
-          )}
+          {/* Four fields, as the app collects them, joined into the payload
+              exactly as the app joins them. One box meant a certificate
+              written here opened in the app with its address fields empty. */}
+          <TextField label="Address Line 1" value={landlordParts.addressLine1}
+                     placeholder="Where the landlord lives — not the property"
+                     onChange={v => setLandlordPart('addressLine1', v)} />
+          <TextField label="Address Line 2" value={landlordParts.addressLine2}
+                     onChange={v => setLandlordPart('addressLine2', v)} />
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+            <TextField label="City / Town" value={landlordParts.city}
+                       onChange={v => setLandlordPart('city', v)} />
+            <TextField label="Postcode" value={landlordParts.postCode}
+                       onChange={v => setLandlordPart('postCode', v)} />
+          </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
             <TextField label="Email" type="email"
                        value={data[isCp12 ? 'landlordEmail' : 'customerEmail']}
@@ -442,9 +495,17 @@ export default function CreateGasForm() {
         {/* The property is its own field and always has been. A landlord in
             Leeds with a flat in Worcester is the ordinary case. */}
         <Section title="Property">
-          <NotesField label="Site Address" value={data.propertyAddress}
-                      placeholder="Where the appliances are"
-                      onChange={v => setField('propertyAddress', v)} />
+          <TextField label="Address Line 1" value={propertyParts.addressLine1}
+                     placeholder="Where the appliances are"
+                     onChange={v => setPropertyPart('addressLine1', v)} />
+          <TextField label="Address Line 2" value={propertyParts.addressLine2}
+                     onChange={v => setPropertyPart('addressLine2', v)} />
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+            <TextField label="City / Town" value={propertyParts.city}
+                       onChange={v => setPropertyPart('city', v)} />
+            <TextField label="Postcode" value={propertyParts.postCode}
+                       onChange={v => setPropertyPart('postCode', v)} />
+          </div>
         </Section>
 
         {isCp12 && (
