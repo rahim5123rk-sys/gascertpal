@@ -18,9 +18,6 @@
 
 import { EMPTY_APPLIANCE, EMPTY_FINAL_CHECKS } from '../appTemplate/types/cp12.ts';
 
-/** A tightness test nobody performed. Distinct from N/A, which is a judgement. */
-export const NOT_TESTED = 'Not tested';
-
 /** Fields that mean the same thing on both forms and carry straight over. */
 const DIRECT_APPLIANCE_FIELDS = [
   'location',
@@ -185,10 +182,10 @@ export function finalChecksToCp12(finalInfo, pdfData) {
   if (info.coAlarmTested) checks.coAlarmTestSatisfactory = info.coAlarmTested;
   if (info.coAlarmInDate) checks.coAlarmInDate = info.coAlarmInDate;
 
-  // A tightness test that was never recorded is "Not tested", not blank and
-  // not N/A. The certificate has to say which, because a reader cannot tell
-  // an untested installation from an unticked box.
-  checks.tightnessTest = info.tightnessTestPerformed || NOT_TESTED;
+  // An unrecorded tightness test stays blank, as every other unanswered
+  // question does. It is then listed in the blanks, where the engineer can
+  // answer it or leave it.
+  if (info.tightnessTestPerformed) checks.tightnessTest = info.tightnessTestPerformed;
 
   const narrative = gatherNarrative(pdfData ?? { finalInfo: info });
   checks.faults = narrative.faults;

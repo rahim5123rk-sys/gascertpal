@@ -330,13 +330,19 @@ test('each appliance\'s defects are attributed to it', () => {
   assert.match(out.finalChecks.faults, /Lounge fire: Pilot unstable/);
 });
 
-test('a record with no tightness result says Not tested, not blank', () => {
-  // A reader cannot tell an untested installation from an unticked box.
+test('an unrecorded tightness test stays blank, like every other unanswered question', () => {
   const out = serviceRecordToCp12({ finalInfo: {} });
-  assert.equal(out.finalChecks.tightnessTest, 'Not tested');
+  assert.equal(out.finalChecks.tightnessTest, '');
 
-  const tested = serviceRecordToCp12({ finalInfo: { tightnessTestPerformed: 'N/A' } });
-  assert.equal(tested.finalChecks.tightnessTest, 'N/A', 'a real N/A is a judgement and stands');
+  const na = serviceRecordToCp12({ finalInfo: { tightnessTestPerformed: 'N/A' } });
+  assert.equal(na.finalChecks.tightnessTest, 'N/A', 'a recorded N/A stands');
+});
+
+test('a blank tightness test is listed in the blanks', () => {
+  // It is not invented, it is reported — which is what the banner is for.
+  const out = serviceRecordToCp12({ finalInfo: {} });
+  const final = unansweredAfterConversion(out).find(g => g.appliance === 'Final checks');
+  assert.ok(final.fields.includes('Tightness test'));
 });
 
 // ─── Robustness ─────────────────────────────────────────────────

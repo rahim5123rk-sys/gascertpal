@@ -170,20 +170,18 @@ test('a boiler and a hob on one certificate behave differently', () => {
   assert.equal(out.appliances[1].spillageTest, '', 'a hob gets no such default');
 });
 
-test('tightness can still be N/A, and that is different from untested', () => {
+test('tightness can still be N/A', () => {
   const na = serviceRecordToCp12({ finalInfo: { tightnessTestPerformed: 'N/A' } });
   assert.equal(na.finalChecks.tightnessTest, 'N/A');
-
-  const none = serviceRecordToCp12({ finalInfo: {} });
-  assert.equal(none.finalChecks.tightnessTest, 'Not tested');
-  assert.notEqual(na.finalChecks.tightnessTest, none.finalChecks.tightnessTest);
 });
 
-test('the certificate says NOT TESTED in words, not an empty row', () => {
-  const html = buildGasFormHtml({
-    kind: 'cp12',
-    pdfData: serviceRecordToCp12({ finalInfo: {} }),
-    company: { name: 'BF' }, engineer: { name: 'R' }, companyLogo: '',
-  });
-  assert.match(html, /NOT TESTED/);
+test('tightness offers exactly the three answers the app offers', async () => {
+  // The app is the reference. The web form must not invent a fourth option
+  // that a phone-made certificate could never carry.
+  const { CP12_FINAL_SECTIONS } = await import('../src/portal/gasForms/schema.js');
+  const tightness = CP12_FINAL_SECTIONS
+    .flatMap(s => s.fields)
+    .find(f => f.key === 'tightnessTest');
+
+  assert.deepEqual(tightness.options, ['Yes', 'No', 'N/A']);
 });
