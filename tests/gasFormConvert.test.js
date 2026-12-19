@@ -120,17 +120,17 @@ test('the inspection date is the day the work happened, not today', () => {
   // it would certify a visit that never happened and move the renewal a year
   // late with it.
   const out = serviceRecordToCp12(
-    { serviceDate: '2026-12-08', nextInspectionDate: '2027-03-14' },
-    { today: new Date('2026-12-18T10:00:00Z') },
+    { serviceDate: '08/12/2026', nextInspectionDate: '14/03/2027' },
+    { today: new Date(2026, 11, 18) },
   );
-  assert.equal(out.inspectionDate, '2026-12-08');
-  assert.equal(out.nextDueDate, '2027-12-08', 'next due is twelve months on from the inspection');
+  assert.equal(out.inspectionDate, '08/12/2026');
+  assert.equal(out.nextDueDate, '08/12/2027', 'next due is twelve months on from the inspection');
 });
 
 test('with no service date to go on it falls back to today', () => {
-  const out = serviceRecordToCp12({}, { today: new Date('2026-12-18T10:00:00Z') });
-  assert.equal(out.inspectionDate, '2026-12-18');
-  assert.equal(out.nextDueDate, '2027-12-18');
+  const out = serviceRecordToCp12({}, { today: new Date(2026, 11, 18) });
+  assert.equal(out.inspectionDate, '18/12/2026');
+  assert.equal(out.nextDueDate, '18/12/2027');
 });
 
 test('the reference is not reused — a certificate gets its own', () => {

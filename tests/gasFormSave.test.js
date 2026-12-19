@@ -104,11 +104,21 @@ test('a service record snapshots its customer', () => {
 
 // ─── Expiry ─────────────────────────────────────────────────────
 
-test('the expiry comes from the form\'s own renewal date', () => {
-  assert.equal(expiryDateFrom('cp12', { nextDueDate: '2027-12-18' }),
-               new Date('2027-12-18').toISOString());
-  assert.equal(expiryDateFrom('service_record', { nextInspectionDate: '2027-06-01' }),
-               new Date('2027-06-01').toISOString());
+test('the expiry comes from the form\'s own renewal date, read as a UK date', () => {
+  // The payload holds dd/mm/yyyy. Read as American, "08/12/2027" becomes the
+  // eleventh of August — four months early on a renewal reminder.
+  const cp12 = new Date(expiryDateFrom('cp12', { nextDueDate: '18/12/2027' }));
+  assert.equal(cp12.getDate(), 18);
+  assert.equal(cp12.getMonth(), 11, 'December');
+
+  const sr = new Date(expiryDateFrom('service_record', { nextInspectionDate: '01/06/2027' }));
+  assert.equal(sr.getDate(), 1);
+  assert.equal(sr.getMonth(), 5, 'June — not the first of June read as January');
+
+  // ISO still works, since that is what older rows and the date input use.
+  const iso = new Date(expiryDateFrom('cp12', { nextDueDate: '2027-12-18' }));
+  assert.equal(iso.getDate(), 18);
+  assert.equal(iso.getMonth(), 11);
 });
 
 test('an unset or unparseable renewal date is null, not Invalid Date', () => {

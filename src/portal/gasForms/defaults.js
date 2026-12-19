@@ -10,6 +10,7 @@ import { EMPTY_APPLIANCE, EMPTY_FINAL_CHECKS } from '../appTemplate/types/cp12.t
 import {
   EMPTY_SERVICE_APPLIANCE, EMPTY_SERVICE_FINAL_INFO,
 } from '../appTemplate/types/serviceRecord.ts';
+import { plusTwelveMonths, storedToday } from './dates.js';
 
 /**
  * The two forms this screen can write.
@@ -68,16 +69,8 @@ export function emptyServiceAppliance() {
   return { ...structuredClone(EMPTY_SERVICE_APPLIANCE), id: newId() };
 }
 
-function isoDate(date) {
-  const d = new Date(date);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
-function inAYear(date) {
-  const d = new Date(date);
-  d.setFullYear(d.getFullYear() + 1);
-  return d;
-}
+// Dates are stored as the app stores them — dd/mm/yyyy — because the
+// certificate template prints the string verbatim.
 
 export function emptyCp12(today = new Date()) {
   return {
@@ -87,8 +80,8 @@ export function emptyCp12(today = new Date()) {
     propertyAddress: '',
     appliances: [emptyCp12Appliance()],
     finalChecks: structuredClone(EMPTY_FINAL_CHECKS),
-    inspectionDate: isoDate(today),
-    nextDueDate: isoDate(inAYear(today)),
+    inspectionDate: storedToday(today),
+    nextDueDate: plusTwelveMonths(storedToday(today)),
     renewalReminderEnabled: true,
     // Deliberately blank. The old template printed the landlord's name and
     // today's date here, which asserts a handover that may not have happened.
@@ -106,8 +99,8 @@ export function emptyServiceRecord(today = new Date()) {
     propertyAddress: '',
     appliances: [emptyServiceAppliance()],
     finalInfo: structuredClone(EMPTY_SERVICE_FINAL_INFO),
-    serviceDate: isoDate(today),
-    nextInspectionDate: isoDate(inAYear(today)),
+    serviceDate: storedToday(today),
+    nextInspectionDate: plusTwelveMonths(storedToday(today)),
     renewalReminderEnabled: true,
     customerSignature: '',
     certRef: '',

@@ -20,6 +20,9 @@ import {
 import {
   joinAddress, joinStreetOnly, splitAddress, splitStreetOnly,
 } from '../gasForms/address.js';
+import SiteAddressPicker from '../gasForms/SiteAddressPicker.jsx';
+import { plusTwelveMonths, toDateInputValue, toStoredDate } from '../gasForms/dates.js';
+import { rememberSiteAddress } from '../gasForms/siteAddressesApi.js';
 import {
   buildGasDocumentRow, buildGasDocumentUpdate, buildLockedPayload,
   customerSnapshotFrom, expiryDateFrom,
@@ -76,6 +79,8 @@ export default function CreateGasForm() {
   const [landlordParts, setLandlordParts] = useState(() => splitStreetOnly(''));
   /** Set once the engineer types a renewal date themselves; we stop moving it. */
   const [renewalOverridden, setRenewalOverridden] = useState(false);
+  /** Measured off the rendered certificate rather than guessed at. */
+  const [frameSize, setFrameSize] = useState({ width: 1140, height: 900 });
 
   const isCp12 = kind === 'cp12';
 
@@ -108,6 +113,22 @@ export default function CreateGasForm() {
     })();
     return () => { cancelled = true; };
   }, [profile?.company_id, isEditing]);
+
+  /** Pull the four-part addresses back out of a payload's joined strings. */
+  const setAddressPartsFrom = useCallback((loadedKind, pdfData) => {
+    setPropertyParts(splitAddress(pdfData?.propertyAddress));
+    setLandlordParts(loadedKind === 'cp12'
+      ? splitStreetOnly(pdfData?.landlordAddress, pdfData?.landlordCity, pdfData?.landlordPostcode)
+      : splitStreetOnly(pdfData?.customerAddress));
+  }, []);
+
+  /**
+   * A saved property, chosen rather than retyped.
+   *
+   * Fills the four address boxes and the tenant in one go, which is the whole
+   * reason the list exists — retyping a postcode is how a certificate ends up
+   * on the wrong house.
+   */
 
   // ── Load: an existing certificate, or a service record to convert ──
   useEffect(() => {
@@ -170,13 +191,26 @@ export default function CreateGasForm() {
     return () => { cancelled = true; };
   }, [editId, convertFrom, setAddressPartsFrom]);
 
-  /** Pull the four-part addresses back out of a payload's joined strings. */
-  const setAddressPartsFrom = useCallback((loadedKind, pdfData) => {
-    setPropertyParts(splitAddress(pdfData?.propertyAddress));
-    setLandlordParts(loadedKind === 'cp12'
-      ? splitStreetOnly(pdfData?.landlordAddress, pdfData?.landlordCity, pdfData?.landlordPostcode)
-      : splitStreetOnly(pdfData?.customerAddress));
-  }, []);
+  const pickSavedProperty = useCallback((picked) => {
+    setDirty(true);
+    setPropertyParts({
+      addressLine1: picked.addressLine1,
+      addressLine2: picked.addressLine2,
+      city: picked.city,
+      postCode: picked.postCode,
+    });
+    setData(d => ({
+      ...d,
+      propertyAddress: joinAddress(picked),
+      // A service record has no tenant section, so only a CP12 takes these.
+      ...(isCp12 ? {
+        tenantName: [picked.tenantTitle, picked.tenantName].filter(Boolean).join(' ').trim()
+          || d.tenantName,
+        tenantEmail: picked.tenantEmail || d.tenantEmail,
+        tenantPhone: picked.tenantPhone || d.tenantPhone,
+      } : {}),
+    }));
+  }, [isCp12]);
 
   const setPropertyPart = useCallback((key, value) => {
     setDirty(true);
@@ -221,10 +255,11 @@ export default function CreateGasForm() {
    */
   const setInspectionDate = useCallback((value) => {
     setDirty(true);
+    const stored = toStoredDate(value);
     setData(d => {
-      const next = { ...d, [isCp12 ? 'inspectionDate' : 'serviceDate']: value };
+      const next = { ...d, [isCp12 ? 'inspectionDate' : 'serviceDate']: stored };
       if (!renewalOverridden) {
-        const renewal = plusTwelveMonths(value);
+        const renewal = plusTwelveMonths(stored);
         if (renewal) next[isCp12 ? 'nextDueDate' : 'nextInspectionDate'] = renewal;
       }
       return next;
@@ -234,7 +269,7 @@ export default function CreateGasForm() {
   const setRenewalDate = useCallback((value) => {
     setDirty(true);
     setRenewalOverridden(true);
-    setField(isCp12 ? 'nextDueDate' : 'nextInspectionDate', value);
+    setField(isCp12 ? 'nextDueDate' : 'nextInspectionDate', toStoredDate(value));
   }, [isCp12, setField]);
 
   const setNested = useCallback((group) => (key, value) => {
@@ -382,6 +417,16 @@ export default function CreateGasForm() {
 
       const { data: saved, error: wErr } = await write;
       if (wErr) throw wErr;
+
+      // So the property is in the app's picker next time. A convenience that
+      // must never fail the save, hence no await on its result mattering.
+      await rememberSiteAddress(profile.company_id, {
+        ...propertyParts,
+        tenantName: pdfData.tenantName ?? '',
+        tenantEmail: pdfData.tenantEmail ?? '',
+        tenantPhone: pdfData.tenantPhone ?? '',
+      });
+
       setDirty(false);
       navigate(`/app/documents/${saved.id}`);
     } catch (e) {
@@ -391,7 +436,8 @@ export default function CreateGasForm() {
     } finally {
       setSaving(false);
     }
-  }, [profile, company, logoUrl, data, kind, reference, isEditing, editId, config, navigate]);
+  }, [profile, company, logoUrl, data, kind, reference, isEditing, editId, config,
+      navigate, propertyParts]);
 
   if (loading) return <p className="gp-muted" style={{ padding: 24 }}>Loading…</p>;
 
@@ -495,6 +541,7 @@ export default function CreateGasForm() {
         {/* The property is its own field and always has been. A landlord in
             Leeds with a flat in Worcester is the ordinary case. */}
         <Section title="Property">
+          <SiteAddressPicker companyId={profile?.company_id} onPick={pickSavedProperty} />
           <TextField label="Address Line 1" value={propertyParts.addressLine1}
                      placeholder="Where the appliances are"
                      onChange={v => setPropertyPart('addressLine1', v)} />
@@ -607,13 +654,13 @@ export default function CreateGasForm() {
             <TextField
               label={isCp12 ? 'Inspection Date' : 'Service Date'}
               type="date"
-              value={data[isCp12 ? 'inspectionDate' : 'serviceDate']}
+              value={toDateInputValue(data[isCp12 ? 'inspectionDate' : 'serviceDate'])}
               onChange={setInspectionDate}
             />
             <TextField
               label={isCp12 ? 'Next Due Date' : 'Next Inspection Date'}
               type="date"
-              value={data[isCp12 ? 'nextDueDate' : 'nextInspectionDate']}
+              value={toDateInputValue(data[isCp12 ? 'nextDueDate' : 'nextInspectionDate'])}
               onChange={setRenewalDate}
             />
           </div>
@@ -658,11 +705,12 @@ export default function CreateGasForm() {
       </div>
 
       {showPreview && previewHtml && (
-        /* A CP12 is laid out for a sheet of A4 and is wider than a phone and
-           wider than this column. It used to be clipped at the right edge with
-           no way to reach the rest, so the appliance columns could not be
-           checked before sending. The frame is given the page's own width and
-           the wrapper scrolls. */
+        /* A CP12 is laid out for A4 landscape — 297mm, about 1123px — which
+           is wider than this column and was clipped at the right edge with
+           nothing to scroll, so the appliance columns could not be checked
+           before sending. Guessing a width got it nearly right and still cut
+           the last few millimetres off, so the frame is measured against what
+           it actually rendered and the wrapper scrolls. */
         <div
           style={{
             marginTop: 18, overflowX: 'auto', WebkitOverflowScrolling: 'touch',
@@ -672,27 +720,35 @@ export default function CreateGasForm() {
           <iframe
             title="Certificate preview"
             srcDoc={previewHtml}
-            style={{ width: 1100, maxWidth: 'none', height: 1200, border: 0, display: 'block' }}
+            onLoad={(e) => {
+              const doc = e.currentTarget.contentDocument;
+              if (!doc) return;
+              const width = Math.max(
+                doc.documentElement?.scrollWidth ?? 0,
+                doc.body?.scrollWidth ?? 0,
+                900,
+              );
+              const height = Math.max(
+                doc.documentElement?.scrollHeight ?? 0,
+                doc.body?.scrollHeight ?? 0,
+                600,
+              );
+              setFrameSize(current => (
+                current.width === width + 2 && current.height === height + 24
+                  ? current
+                  : { width: width + 2, height: height + 24 }
+              ));
+            }}
+            style={{
+              width: frameSize.width, height: frameSize.height,
+              maxWidth: 'none', border: 0, display: 'block',
+            }}
           />
         </div>
       )}
+
     </div>
   );
-}
-
-/**
- * Twelve months on from a date input, as the renewal is defined.
- *
- * Returns '' for anything unparseable rather than an Invalid Date, so a
- * half-typed date in the field never writes rubbish into the renewal.
- */
-function plusTwelveMonths(value) {
-  if (!value) return '';
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return '';
-  d.setFullYear(d.getFullYear() + 1);
-  const pad = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
 function parsePayload(raw) {

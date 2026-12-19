@@ -21,8 +21,8 @@ const SOURCE = {
   customerEmail: 'a@example.com',
   customerPhone: '07700900000',
   propertyAddress: '14 Bromyard Road, Worcester, WR2 5EE',
-  serviceDate: '2026-12-08',
-  nextInspectionDate: '2027-12-08',
+  serviceDate: '08/12/2026',   // as the app stores it: dd/mm/yyyy
+  nextInspectionDate: '08/12/2027',
   certRef: 'SR-0019',
   customerSignature: 'data:image/png;base64,SIGNED',
   appliances: [{
@@ -43,11 +43,14 @@ const SOURCE = {
 const converted = () => serviceRecordToCp12(SOURCE, { today: new Date('2026-12-19T09:00:00Z') });
 
 test('the inspection date is the service date, not today', () => {
-  assert.equal(converted().inspectionDate, '2026-12-08');
+  // And in the format the app stores and the certificate prints. Reading it
+  // as ISO is what made every copy fall back to the day it was copied:
+  // new Date('08/12/2026') is Invalid Date.
+  assert.equal(converted().inspectionDate, '08/12/2026');
 });
 
 test('the renewal is twelve months after the inspection', () => {
-  assert.equal(converted().nextDueDate, '2027-12-08');
+  assert.equal(converted().nextDueDate, '08/12/2027');
 });
 
 test('the defects and the remedial work come across', () => {
@@ -125,7 +128,8 @@ test('and still saves — nothing validates it away', () => {
   });
 
   assert.equal(row.type, 'cp12');
-  assert.equal(row.expiry_date, new Date('2027-12-08').toISOString());
+  assert.ok(row.expiry_date.startsWith('2027-12-08'),
+            `expiry should be the renewal date, got ${row.expiry_date}`);
 });
 
 test('it then lists under the property and is found by the street name', () => {

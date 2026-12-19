@@ -1,3 +1,5 @@
+import { parseStoredDate } from './dates.js';
+
 /**
  * Writing a certificate the app will recognise.
  *
@@ -112,10 +114,16 @@ export function customerSnapshotFrom(kind, pdfData) {
   };
 }
 
-/** The renewal date a gas form expires on, taken from the form's own field. */
+/**
+ * The renewal date a gas form expires on, taken from the form's own field.
+ *
+ * Parsed with parseStoredDate rather than new Date, because the payload holds
+ * dd/mm/yyyy and JavaScript reads a slashed date as American — "08/12/2027"
+ * became the eleventh of August. This column drives the renewal reminders and
+ * the Next due column, so being four months out is not cosmetic.
+ */
 export function expiryDateFrom(kind, pdfData) {
   const value = kind === 'cp12' ? pdfData?.nextDueDate : pdfData?.nextInspectionDate;
-  if (!value) return null;
-  const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+  const date = parseStoredDate(value);
+  return date ? date.toISOString() : null;
 }

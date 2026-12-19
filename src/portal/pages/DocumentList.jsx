@@ -277,7 +277,10 @@ export default function DocumentList({ mode }) {
                     </td>
                   )}
                   <td className="gp-num">{fmtDate(doc.created_at)}</td>
-                  {!isBilling && <td className="gp-num">{doc.expiry_date ?? '—'}</td>}
+                  {/* The raw column, which is a full ISO timestamp on rows
+                      written with one. fmtDate was right here in the file and
+                      every other date already used it. */}
+                  {!isBilling && <td className="gp-num">{fmtDate(doc.expiry_date)}</td>}
                   {isBilling && (
                     <td style={{ textAlign: 'right' }}>
                       {/* Editing used to mean opening the document and finding

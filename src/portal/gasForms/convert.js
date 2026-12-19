@@ -17,6 +17,7 @@
  */
 
 import { EMPTY_APPLIANCE, EMPTY_FINAL_CHECKS } from '../appTemplate/types/cp12.ts';
+import { parseStoredDate, plusTwelveMonths, storedToday, toStoredDate } from './dates.js';
 
 /** Fields that mean the same thing on both forms and carry straight over. */
 const DIRECT_APPLIANCE_FIELDS = [
@@ -210,7 +211,9 @@ export function finalChecksToCp12(finalInfo, pdfData) {
 export function serviceRecordToCp12(pdfData, { today = new Date() } = {}) {
   const data = pdfData ?? {};
   const appliances = Array.isArray(data.appliances) ? data.appliances : [];
-  const inspection = toDateInput(data.serviceDate || today);
+  // The app stores dd/mm/yyyy, which new Date() reads as American and
+  // rejects — so this used to fall through to today on every single copy.
+  const inspection = toStoredDate(data.serviceDate) || storedToday(today);
 
   return {
     // The customer on a service record is whoever is paying; on a CP12 that
@@ -237,7 +240,7 @@ export function serviceRecordToCp12(pdfData, { today = new Date() } = {}) {
     // visit being certified. Stamping today's date on it would certify a
     // visit that did not take place, and quietly move the renewal with it.
     inspectionDate: inspection,
-    nextDueDate: toDateInput(addYears(inspection || toDateInput(today), 1)),
+    nextDueDate: plusTwelveMonths(inspection),
     renewalReminderEnabled: data.renewalReminderEnabled ?? true,
 
     // Never carried. A signature is consent to one document, and a handover
@@ -321,16 +324,4 @@ export function unansweredAfterConversion(cp12Data) {
   if (finalBlanks.length) groups.push({ appliance: 'Final checks', fields: finalBlanks });
 
   return groups;
-}
-
-function addYears(date, years) {
-  const d = new Date(date);
-  d.setFullYear(d.getFullYear() + years);
-  return d;
-}
-
-function toDateInput(date) {
-  const d = new Date(date);
-  if (Number.isNaN(d.getTime())) return '';
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
