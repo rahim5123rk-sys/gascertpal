@@ -135,3 +135,67 @@ test('search needs every word, in any order', () => {
   assert.equal(matchesSearch(parts, 'baker manchester'), false);
   assert.equal(matchesSearch(parts, ''), true, 'no term matches everything');
 });
+
+// ─── The property, not the landlord ─────────────────────────────
+
+test('a certificate lists the property address, never the landlord\'s', async () => {
+  // An agent with thirty properties got thirty identical-looking rows,
+  // because a gas form never writes job_address and the fallback reached for
+  // the customer snapshot — which on a certificate is the landlord.
+  const { propertyAddressOf } = await import('../src/portal/lib/documents.js');
+
+  const cert = {
+    type: 'cp12',
+    customer_snapshot: { name: 'Patel Lettings', address_line_1: '9 High Street', city: 'Leeds' },
+    payment_info: JSON.stringify({
+      kind: 'cp12',
+      pdfData: { propertyAddress: '14 Bromyard Road, Worcester, WR2 5EE' },
+    }),
+  };
+
+  assert.equal(propertyAddressOf(cert), '14 Bromyard Road, Worcester, WR2 5EE');
+  assert.ok(!propertyAddressOf(cert).includes('High Street'));
+});
+
+test('a certificate with no property shows nothing rather than the landlord', async () => {
+  const { propertyAddressOf } = await import('../src/portal/lib/documents.js');
+  const cert = {
+    type: 'cp12',
+    customer_snapshot: { address_line_1: '9 High Street', city: 'Leeds' },
+    payment_info: JSON.stringify({ kind: 'cp12', pdfData: {} }),
+  };
+  // Blank is honest. The landlord's address would be a lie about where the
+  // boiler is.
+  assert.equal(propertyAddressOf(cert), '');
+});
+
+test('invoices keep the customer-address fallback', async () => {
+  // There the customer address genuinely is the best guess at the site.
+  const { propertyAddressOf } = await import('../src/portal/lib/documents.js');
+  const invoice = {
+    type: 'invoice',
+    customer_snapshot: { address_line_1: '2 Elm Road', city: 'Leeds' },
+  };
+  assert.equal(propertyAddressOf(invoice), '2 Elm Road, Leeds');
+});
+
+test('searching a street name finds the certificate on that street', async () => {
+  const { matchesSearch, propertyAddressOf } = await import('../src/portal/lib/documents.js');
+  const cert = {
+    type: 'cp12',
+    reference: 'REF-0042',
+    customer_snapshot: { name: 'Patel Lettings', address_line_1: '9 High Street' },
+    payment_info: JSON.stringify({
+      kind: 'cp12', pdfData: { propertyAddress: '14 Bromyard Road, Worcester' },
+    }),
+  };
+  const haystack = [
+    cert.reference, cert.customer_snapshot.name, propertyAddressOf(cert),
+    cert.customer_snapshot.address_line_1,
+  ];
+
+  assert.ok(matchesSearch(haystack, 'Bromyard'), 'the property street must match');
+  assert.ok(matchesSearch(haystack, 'Patel'), 'the landlord must still match');
+  assert.ok(matchesSearch(haystack, 'REF-0042'), 'the reference must still match');
+  assert.ok(matchesSearch(haystack, 'High Street'), "the landlord's address still matches");
+});

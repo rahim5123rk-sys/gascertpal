@@ -5,7 +5,7 @@ import { buildGasFormHtml, hasGasTemplate } from '../appTemplate/gasRegistry.js'
 import { resolveLogoUrl } from '../lib/companyLogo';
 import { Fields, Section, TextField, NotesField } from '../gasForms/Fields.jsx';
 import {
-  CP12_APPLIANCE_SECTIONS, CP12_FINAL_SECTIONS,
+  CP12_APPLIANCE_SECTIONS, CP12_FINAL_SECTIONS, CP12_RECEIPT_FIELDS,
   SERVICE_APPLIANCE_IDENTIFICATION, SERVICE_APPLIANCE_READINGS,
   SERVICE_APPLIANCE_OUTCOME, SERVICE_FINAL_SECTIONS,
   componentChecksFor, safetyTestsFor,
@@ -14,7 +14,9 @@ import {
   ALL_GAS_KINDS, FORM_KINDS, isEditableKind,
   emptyPayloadFor, emptyCp12Appliance, emptyServiceAppliance,
 } from '../gasForms/defaults.js';
-import { serviceRecordToCp12, unansweredAfterConversion } from '../gasForms/convert.js';
+import {
+  applyBoilerDefaults, serviceRecordToCp12, unansweredAfterConversion,
+} from '../gasForms/convert.js';
 import {
   buildGasDocumentRow, buildGasDocumentUpdate, buildLockedPayload,
   customerSnapshotFrom, expiryDateFrom,
@@ -58,6 +60,9 @@ export default function CreateGasForm() {
   const [error, setError] = useState('');
   const [carriedOver, setCarriedOver] = useState(null);
   const [showPreview, setShowPreview] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  /** Set once the engineer types a renewal date themselves; we stop moving it. */
+  const [renewalOverridden, setRenewalOverridden] = useState(false);
 
   const isCp12 = kind === 'cp12';
 
@@ -152,21 +157,58 @@ export default function CreateGasForm() {
 
   // ── Editing the payload ──
   const setField = useCallback((key, value) => {
+    setDirty(true);
     setData(d => ({ ...d, [key]: value }));
   }, []);
 
+  /**
+   * Moving the inspection date moves the renewal with it.
+   *
+   * Twelve months from the inspection is what the renewal means, so a
+   * backdated certificate must not keep next year's date. Unless the engineer
+   * has set the renewal themselves, in which case it is theirs and we leave
+   * it alone.
+   */
+  const setInspectionDate = useCallback((value) => {
+    setDirty(true);
+    setData(d => {
+      const next = { ...d, [isCp12 ? 'inspectionDate' : 'serviceDate']: value };
+      if (!renewalOverridden) {
+        const renewal = plusTwelveMonths(value);
+        if (renewal) next[isCp12 ? 'nextDueDate' : 'nextInspectionDate'] = renewal;
+      }
+      return next;
+    });
+  }, [isCp12, renewalOverridden]);
+
+  const setRenewalDate = useCallback((value) => {
+    setDirty(true);
+    setRenewalOverridden(true);
+    setField(isCp12 ? 'nextDueDate' : 'nextInspectionDate', value);
+  }, [isCp12, setField]);
+
   const setNested = useCallback((group) => (key, value) => {
+    setDirty(true);
     setData(d => ({ ...d, [group]: { ...d[group], [key]: value } }));
   }, []);
 
   const setAppliance = useCallback((index) => (key, value) => {
+    setDirty(true);
     setData(d => ({
       ...d,
-      appliances: d.appliances.map((a, i) => (i === index ? { ...a, [key]: value } : a)),
+      appliances: d.appliances.map((a, i) => {
+        if (i !== index) return a;
+        const next = { ...a, [key]: value };
+        // Naming an appliance a boiler sets its two open-flue tests to N/A,
+        // if they are still blank. Typed answers always win.
+        if (isCp12 && key === 'type') applyBoilerDefaults(next);
+        return next;
+      }),
     }));
-  }, []);
+  }, [isCp12]);
 
   const addAppliance = useCallback(() => {
+    setDirty(true);
     setData(d => ({
       ...d,
       appliances: [...d.appliances, isCp12 ? emptyCp12Appliance() : emptyServiceAppliance()],
@@ -174,8 +216,34 @@ export default function CreateGasForm() {
   }, [isCp12]);
 
   const removeAppliance = useCallback((index) => {
+    setDirty(true);
     setData(d => ({ ...d, appliances: d.appliances.filter((_, i) => i !== index) }));
   }, []);
+
+  /**
+   * What is still blank, recomputed on every keystroke.
+   *
+   * Information only. Blank fields are allowed — an engineer leaves them
+   * blank on purpose — so nothing here gates the preview, the save or the
+   * send. It exists so that a blank is never invisible.
+   */
+  const blanks = useMemo(
+    () => (isCp12 ? unansweredAfterConversion(data) : []),
+    [isCp12, data],
+  );
+
+  // The browser's own guard against closing the tab mid-certificate.
+  useEffect(() => {
+    if (!dirty) return undefined;
+    const warn = (e) => { e.preventDefault(); e.returnValue = ''; };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+
+  const cancel = useCallback(() => {
+    if (dirty && !window.confirm('Discard this certificate? Nothing has been saved.')) return;
+    navigate(-1);
+  }, [dirty, navigate]);
 
   // ── The certificate itself, from the app's own template ──
   const previewHtml = useMemo(() => {
@@ -200,7 +268,7 @@ export default function CreateGasForm() {
   }, [showPreview, kind, data, reference, company, logoUrl, profile]);
 
   // ── Save ──
-  const save = useCallback(async () => {
+  const save = useCallback(async (status = 'Sent') => {
     if (!profile?.company_id || !profile?.id) {
       setError('Your account is still loading. Try again in a moment.');
       return;
@@ -249,6 +317,7 @@ export default function CreateGasForm() {
             .eq('id', editId).select('id').single()
         : supabase.from('documents')
             .insert(buildGasDocumentRow({
+              status,
               kind,
               documentType: config.documentType,
               payload,
@@ -263,6 +332,7 @@ export default function CreateGasForm() {
 
       const { data: saved, error: wErr } = await write;
       if (wErr) throw wErr;
+      setDirty(false);
       navigate(`/app/documents/${saved.id}`);
     } catch (e) {
       setError(/fetch|network/i.test(e?.message ?? '')
@@ -309,22 +379,31 @@ export default function CreateGasForm() {
         <div className="gp-card" style={{ marginTop: 16, borderLeft: '3px solid var(--gp-accent)' }}>
           <strong>Carried over from {carriedOver.from}.</strong>
           <p className="gp-muted" style={{ marginTop: 6 }}>
-            Everything measured at the property has come across. A certificate asks
-            questions a service record does not, so these are blank and need answering
-            before you issue it:
+            Everything the service record recorded has come across, including any
+            defects and remedial work. The inspection date is the date of the
+            service, and the renewal is twelve months after it.
           </p>
-          {carriedOver.gaps.length === 0
-            ? <p className="gp-muted">Nothing outstanding.</p>
-            : (
-              <ul className="gp-muted" style={{ margin: '6px 0 0 18px' }}>
-                {carriedOver.gaps.map(gap => (
-                  <li key={gap.appliance}>
-                    <strong>{gap.appliance}</strong> — {gap.fields.join(', ')}
-                  </li>
-                ))}
-              </ul>
-            )}
         </div>
+      )}
+
+      {isCp12 && blanks.length > 0 && (
+        <details className="gp-card" style={{ marginTop: 16 }}>
+          <summary style={{ cursor: 'pointer', fontWeight: 600 }}>
+            {blanks.reduce((n, g) => n + g.fields.length, 0)} field
+            {blanks.reduce((n, g) => n + g.fields.length, 0) === 1 ? '' : 's'} still blank
+          </summary>
+          <p className="gp-muted" style={{ marginTop: 8 }}>
+            Listed so nothing blank is invisible. Blanks are allowed — you can
+            preview, save and send a certificate with any of these left empty.
+          </p>
+          <ul className="gp-muted" style={{ margin: '8px 0 0 18px' }}>
+            {blanks.map(group => (
+              <li key={group.appliance} style={{ marginBottom: 4 }}>
+                <strong>{group.appliance}</strong> — {group.fields.join(', ')}
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
 
       {error && (
@@ -468,13 +547,13 @@ export default function CreateGasForm() {
               label={isCp12 ? 'Inspection Date' : 'Service Date'}
               type="date"
               value={data[isCp12 ? 'inspectionDate' : 'serviceDate']}
-              onChange={v => setField(isCp12 ? 'inspectionDate' : 'serviceDate', v)}
+              onChange={setInspectionDate}
             />
             <TextField
               label={isCp12 ? 'Next Due Date' : 'Next Inspection Date'}
               type="date"
               value={data[isCp12 ? 'nextDueDate' : 'nextInspectionDate']}
-              onChange={v => setField(isCp12 ? 'nextDueDate' : 'nextInspectionDate', v)}
+              onChange={setRenewalDate}
             />
           </div>
           <label style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -486,33 +565,73 @@ export default function CreateGasForm() {
             <span>Send a renewal reminder before it expires</span>
           </label>
         </Section>
+
+        {isCp12 && (
+          <Section title="Received By">
+            <p className="gp-muted" style={{ margin: 0, fontSize: 13 }}>
+              Left blank unless you fill it in — the certificate is usually signed
+              for on the day.
+            </p>
+            <Fields fields={CP12_RECEIPT_FIELDS} values={data} onChange={setField} />
+          </Section>
+        )}
       </div>
 
       {/* ── Preview and save ── */}
       <div style={{ display: 'flex', gap: 10, marginTop: 22, flexWrap: 'wrap' }}>
-        <button type="button" className="gp-btn gp-btn-primary" onClick={save} disabled={saving}>
+        <button type="button" className="gp-btn gp-btn-primary"
+                onClick={() => save('Sent')} disabled={saving}>
           {saving ? 'Saving…' : isEditing ? 'Save changes' : `Save ${config.short}`}
         </button>
+        {!isEditing && (
+          <button type="button" className="gp-btn" onClick={() => save('Draft')} disabled={saving}>
+            Save as draft
+          </button>
+        )}
         <button type="button" className="gp-btn" onClick={() => setShowPreview(v => !v)}>
           {showPreview ? 'Hide preview' : 'Preview certificate'}
         </button>
-        <button type="button" className="gp-btn gp-btn-ghost" onClick={() => navigate(-1)}>
+        <button type="button" className="gp-btn gp-btn-ghost" onClick={cancel}>
           Cancel
         </button>
       </div>
 
       {showPreview && previewHtml && (
-        <iframe
-          title="Certificate preview"
-          srcDoc={previewHtml}
+        /* A CP12 is laid out for a sheet of A4 and is wider than a phone and
+           wider than this column. It used to be clipped at the right edge with
+           no way to reach the rest, so the appliance columns could not be
+           checked before sending. The frame is given the page's own width and
+           the wrapper scrolls. */
+        <div
           style={{
-            width: '100%', height: 900, marginTop: 18,
+            marginTop: 18, overflowX: 'auto', WebkitOverflowScrolling: 'touch',
             border: '1px solid var(--gp-border)', borderRadius: 12, background: '#fff',
           }}
-        />
+        >
+          <iframe
+            title="Certificate preview"
+            srcDoc={previewHtml}
+            style={{ width: 1100, maxWidth: 'none', height: 1200, border: 0, display: 'block' }}
+          />
+        </div>
       )}
     </div>
   );
+}
+
+/**
+ * Twelve months on from a date input, as the renewal is defined.
+ *
+ * Returns '' for anything unparseable rather than an Invalid Date, so a
+ * half-typed date in the field never writes rubbish into the renewal.
+ */
+function plusTwelveMonths(value) {
+  if (!value) return '';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return '';
+  d.setFullYear(d.getFullYear() + 1);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
 function parsePayload(raw) {

@@ -96,7 +96,11 @@ test('questions a service record never asked arrive blank', () => {
   assert.equal(out.satisfactoryTermination, '');
   assert.equal(out.flueVisualCondition, '');
   assert.equal(out.applianceVisualCheck, '');
-  assert.equal(out.smokePelletFlueTest, '');
+});
+
+test('the flue flow test is the smoke pellet test by another name', () => {
+  assert.equal(applianceToCp12({ ...appliance, flueFlowTest: 'Pass' }).smokePelletFlueTest, 'Pass');
+  assert.equal(applianceToCp12({ ...appliance, flueFlowTest: 'Fail' }).smokePelletFlueTest, 'Fail');
 });
 
 test('an unanswered safety device does not become a pass', () => {
@@ -111,12 +115,20 @@ test('the signature never travels', () => {
   assert.equal(out.customerSignature, '');
 });
 
-test('the service date does not become the inspection date', () => {
-  // Reusing it would backdate a certificate issued today.
+test('the inspection date is the day the work happened, not today', () => {
+  // The visit being certified is the one that took place. Stamping today on
+  // it would certify a visit that never happened and move the renewal a year
+  // late with it.
   const out = serviceRecordToCp12(
-    { serviceDate: '2026-03-14', nextInspectionDate: '2027-03-14' },
+    { serviceDate: '2026-12-08', nextInspectionDate: '2027-03-14' },
     { today: new Date('2026-12-18T10:00:00Z') },
   );
+  assert.equal(out.inspectionDate, '2026-12-08');
+  assert.equal(out.nextDueDate, '2027-12-08', 'next due is twelve months on from the inspection');
+});
+
+test('with no service date to go on it falls back to today', () => {
+  const out = serviceRecordToCp12({}, { today: new Date('2026-12-18T10:00:00Z') });
   assert.equal(out.inspectionDate, '2026-12-18');
   assert.equal(out.nextDueDate, '2027-12-18');
 });
@@ -186,25 +198,145 @@ test('CP12-only final checks stay blank', () => {
 
 // ─── Telling the engineer what is left ──────────────────────────
 
-test('the gaps are reported per appliance, so the form can point at them', () => {
+test('every blank is listed, not the handful the first version knew about', () => {
+  // It used to name four fields and stay quiet about the rest, so a blank
+  // bonding check or smoke alarm was invisible — worse than no banner,
+  // because it implied the certificate was complete.
   const converted = serviceRecordToCp12({ appliances: [appliance] });
   const gaps = unansweredAfterConversion(converted);
+  const kitchen = gaps.find(g => g.appliance === 'Kitchen');
 
-  assert.equal(gaps.length, 1);
-  assert.equal(gaps[0].appliance, 'Kitchen');
-  assert.ok(gaps[0].fields.includes("Landlord's appliance"));
-  assert.ok(gaps[0].fields.includes('Flue termination satisfactory'));
+  assert.ok(kitchen);
+  for (const field of ["Landlord's appliance", 'Satisfactory termination',
+                       'Flue visual condition', 'Appliance visual check']) {
+    assert.ok(kitchen.fields.includes(field), `${field} should be listed`);
+  }
+
+  const final = gaps.find(g => g.appliance === 'Final checks');
+  assert.ok(final, 'the final checks are part of the certificate too');
+  for (const field of ['Satisfactory visual inspection', 'Equipotential bonding',
+                       'Smoke alarm fitted', 'CO alarm test date']) {
+    assert.ok(final.fields.includes(field), `${field} should be listed`);
+  }
 });
 
-test('nothing is reported once the engineer has answered', () => {
+test("a boiler's defaulted N/A tests are not reported as blank", () => {
+  // They are answered — N/A is an answer — so listing them would be noise on
+  // every single boiler certificate.
   const converted = serviceRecordToCp12({ appliances: [appliance] });
+  const kitchen = unansweredAfterConversion(converted).find(g => g.appliance === 'Kitchen');
+
+  assert.ok(!kitchen.fields.includes('Spillage test'));
+  assert.ok(!kitchen.fields.includes('Smoke pellet flue test'));
+});
+
+test('a hob gets no such default, and its blanks are reported', () => {
+  const converted = serviceRecordToCp12({
+    appliances: [{ id: 'h', category: 'Hob', location: 'Kitchen hob' }],
+  });
+  const hob = unansweredAfterConversion(converted).find(g => g.appliance === 'Kitchen hob');
+
+  assert.ok(hob.fields.includes('Spillage test'));
+  assert.ok(hob.fields.includes('Smoke pellet flue test'));
+});
+
+test('listing blanks never returns an error or a reason to stop', () => {
+  // Blank fields are allowed. This is information, not validation — nothing
+  // it returns may be used to block a preview, a save or a send.
+  const gaps = unansweredAfterConversion(serviceRecordToCp12({ appliances: [appliance] }));
+  assert.ok(Array.isArray(gaps));
+  for (const group of gaps) {
+    assert.ok(Array.isArray(group.fields));
+    assert.ok(!('error' in group) && !('blocking' in group) && !('required' in group));
+  }
+});
+
+test('the list shrinks as the engineer answers, and empties when done', () => {
+  const converted = serviceRecordToCp12({ appliances: [appliance] });
+  const before = unansweredAfterConversion(converted)
+    .reduce((n, g) => n + g.fields.length, 0);
+
+  converted.appliances[0].landlordsAppliance = 'Yes';
+  const after = unansweredAfterConversion(converted)
+    .reduce((n, g) => n + g.fields.length, 0);
+  assert.equal(after, before - 1, 'answering one field removes exactly one entry');
+
+  // Fill everything in and the banner has nothing left to say.
   for (const a of converted.appliances) {
-    a.landlordsAppliance = 'Yes';
-    a.satisfactoryTermination = 'Yes';
-    a.flueVisualCondition = 'Yes';
-    a.applianceVisualCheck = 'Yes';
+    for (const key of ['location', 'make', 'model', 'type', 'serialNumber', 'gcNumber',
+                       'flueType', 'operatingPressure', 'heatInput', 'safetyDevices',
+                       'spillageTest', 'smokePelletFlueTest', 'satisfactoryTermination',
+                       'flueVisualCondition', 'adequateVentilation', 'landlordsAppliance',
+                       'inspected', 'applianceVisualCheck', 'applianceServiced',
+                       'applianceSafeToUse']) {
+      a[key] = a[key] || 'Yes';
+    }
+  }
+  for (const key of ['visualInspection', 'ecvAccessible', 'tightnessTest',
+                     'equipotentialBonding', 'coAlarmFitted', 'coAlarmTestSatisfactory',
+                     'coAlarmTestDate', 'coAlarmExpiryDate', 'coAlarmInDate',
+                     'smokeAlarmFitted', 'smokeAlarmTested']) {
+    converted.finalChecks[key] = converted.finalChecks[key] || 'Yes';
   }
   assert.deepEqual(unansweredAfterConversion(converted), []);
+});
+
+// ─── Nothing is lost ────────────────────────────────────────────
+
+test('defects and remedial work carry over, named by appliance', () => {
+  // The worst bug in the first cut: a record with defects produced a
+  // certificate with the defects box empty, while the banner said everything
+  // had come across. A CP12 has no per-appliance free text, so it folds into
+  // the certificate-wide boxes rather than vanishing.
+  const out = serviceRecordToCp12({
+    appliances: [{
+      id: 'a', category: 'Boiler', location: 'Kitchen',
+      defectsFound: 'Cracked heat exchanger seal',
+      remedialActionTaken: 'Replaced seal',
+      recommendedWork: 'Replace expansion vessel next visit',
+      partsReplaced: 'Door seal',
+      engineerNotes: 'Customer advised',
+    }],
+    finalInfo: { overallFaults: 'Nothing else found' },
+  });
+
+  assert.match(out.finalChecks.faults, /Cracked heat exchanger seal/);
+  assert.match(out.finalChecks.faults, /Kitchen/);
+  assert.match(out.finalChecks.faults, /Nothing else found/);
+  assert.match(out.finalChecks.rectificationWork, /Replaced seal/);
+  assert.match(out.finalChecks.rectificationWork, /expansion vessel/);
+  assert.match(out.finalChecks.workCarriedOut, /Door seal/);
+  assert.match(out.finalChecks.workCarriedOut, /Customer advised/);
+});
+
+test('readings with no CP12 column survive as text rather than vanishing', () => {
+  const out = serviceRecordToCp12({
+    appliances: [{ id: 'a', location: 'Kitchen', burnerPressure: '9.8',
+                   standingPressure: '21', gasSoundness: 'Pass', fuelType: 'Natural Gas' }],
+  });
+  assert.match(out.finalChecks.workCarriedOut, /burner pressure 9\.8/);
+  assert.match(out.finalChecks.workCarriedOut, /standing pressure 21/);
+  assert.match(out.finalChecks.workCarriedOut, /gas soundness Pass/);
+});
+
+test('each appliance\'s defects are attributed to it', () => {
+  const out = serviceRecordToCp12({
+    appliances: [
+      { id: 'a', location: 'Kitchen', defectsFound: 'Seal gone' },
+      { id: 'b', location: 'Lounge fire', defectsFound: 'Pilot unstable' },
+    ],
+  });
+  assert.match(out.finalChecks.faults, /Kitchen: Seal gone/);
+  assert.match(out.finalChecks.faults, /Lounge fire: Pilot unstable/);
+});
+
+test('a record with no tightness result says Not tested, not blank', () => {
+  // A reader cannot tell an untested installation from an unticked box.
+  const out = serviceRecordToCp12({ finalInfo: {} });
+  assert.equal(out.finalChecks.tightnessTest, 'Not tested');
+
+  const tested = serviceRecordToCp12({ finalInfo: { tightnessTestPerformed: 'N/A' } });
+  assert.equal(tested.finalChecks.tightnessTest, 'N/A', 'a real N/A is a judgement and stands');
 });
 
 // ─── Robustness ─────────────────────────────────────────────────

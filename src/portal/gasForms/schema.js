@@ -19,6 +19,14 @@
  */
 
 export const YES_NO_NA = ['Yes', 'No', 'N/A'];
+/**
+ * Tightness gets a fourth answer.
+ *
+ * "N/A" is a judgement — the engineer decided the test did not apply. "Not
+ * tested" is the absence of one, and a reader cannot tell that from an
+ * unticked box. The certificate prints it in words.
+ */
+export const TIGHTNESS_OPTIONS = ['Yes', 'No', 'N/A', 'Not tested'];
 export const PASS_FAIL_NA = ['Pass', 'Fail', 'N/A'];
 export const SAFE_UNSAFE = ['Safe', 'Unsafe'];
 
@@ -84,13 +92,19 @@ export const CP12_APPLIANCE_SECTIONS = [
   },
 ];
 
+/** Who took the certificate, left blank unless somebody says otherwise. */
+export const CP12_RECEIPT_FIELDS = [
+  text('receivedByName', 'Received By (name)', 'Left blank for signing on the day'),
+  { key: 'receivedByDate', label: 'Received On', type: 'date' },
+];
+
 export const CP12_FINAL_SECTIONS = [
   {
     title: 'Installation Checks',
     fields: [
       choice('visualInspection', 'Satisfactory Visual Inspection', YES_NO_NA),
       choice('ecvAccessible', 'ECV Accessible', YES_NO_NA),
-      choice('tightnessTest', 'Tightness Test Satisfactory', YES_NO_NA),
+      choice('tightnessTest', 'Tightness Test Satisfactory', TIGHTNESS_OPTIONS),
       choice('equipotentialBonding', 'Equipotential Bonding Satisfactory', YES_NO_NA),
     ],
   },

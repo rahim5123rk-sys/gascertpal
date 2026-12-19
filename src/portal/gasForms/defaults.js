@@ -90,6 +90,10 @@ export function emptyCp12(today = new Date()) {
     inspectionDate: isoDate(today),
     nextDueDate: isoDate(inAYear(today)),
     renewalReminderEnabled: true,
+    // Deliberately blank. The old template printed the landlord's name and
+    // today's date here, which asserts a handover that may not have happened.
+    receivedByName: '',
+    receivedByDate: '',
     customerSignature: '',
     certRef: '',
   };

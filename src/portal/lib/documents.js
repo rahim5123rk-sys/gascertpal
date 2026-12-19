@@ -120,16 +120,52 @@ export function formatMoney(amount) {
  * job_address mirrors the billing address when "same as billing" was ticked,
  * which is still the right property.
  */
-export function siteAddressLine(doc) {
+/** The locked payload, parsed, or null. */
+export function getPayload(doc) {
+  if (!doc?.payment_info) return null;
+  try {
+    return typeof doc.payment_info === 'object'
+      ? doc.payment_info
+      : JSON.parse(doc.payment_info);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Where the work was, which is not where the landlord lives.
+ *
+ * A gas form never writes job_address — the property is inside the locked
+ * payload — so falling back to the customer snapshot showed the landlord's
+ * address on every certificate. An agent with thirty properties got thirty
+ * identical-looking rows, and searching the street name found nothing,
+ * because the street was never in anything being searched.
+ *
+ * The snapshot fallback is kept for invoices and quotes, where the customer
+ * address genuinely is the best guess at the site. It is not used for gas
+ * forms, where it is known to be the wrong address.
+ */
+export function propertyAddressOf(doc) {
+  const fromPayload = getPayload(doc)?.pdfData?.propertyAddress;
+  if (fromPayload && String(fromPayload).trim()) return String(fromPayload).trim();
+
   const job = doc?.job_address ?? {};
+  const jobParts = [job.address_line_1, job.city].filter(Boolean);
+  if (jobParts.length) return jobParts.join(', ');
+  if (job.postcode) return job.postcode;
+
+  // A certificate's customer snapshot holds the landlord, so it is never a
+  // stand-in for the property.
+  if (isGasForm(doc)) return '';
+
   const snap = doc?.customer_snapshot ?? {};
-  const parts = [
-    job.address_line_1 || snap.address_line_1,
-    job.city || snap.city,
-  ].filter(Boolean);
-  if (parts.length) return parts.join(', ');
-  const postcode = job.postcode || snap.postal_code;
-  return postcode || snap.address || '';
+  const snapParts = [snap.address_line_1, snap.city].filter(Boolean);
+  if (snapParts.length) return snapParts.join(', ');
+  return snap.postal_code || snap.address || '';
+}
+
+export function siteAddressLine(doc) {
+  return propertyAddressOf(doc);
 }
 
 /** Every word must appear somewhere, in any order — as the app's search does. */

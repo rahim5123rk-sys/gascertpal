@@ -23,6 +23,7 @@ export function buildGasDocumentRow({
   customerSnapshot = null,
   jobId = null,
   label,
+  status = 'Sent',
   now = new Date(),
 }) {
   if (!companyId) throw new Error('A certificate needs a company.');
@@ -39,7 +40,7 @@ export function buildGasDocumentRow({
     reference: certRef,
     date: now.toISOString(),
     expiry_date: expiryDate || null,
-    status: 'Sent',
+    status,
     job_id: jobId || null,
     customer_id: customerId || null,
     customer_snapshot: customerSnapshot,

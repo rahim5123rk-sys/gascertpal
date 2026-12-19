@@ -18,6 +18,9 @@
 
 import { EMPTY_APPLIANCE, EMPTY_FINAL_CHECKS } from '../appTemplate/types/cp12.ts';
 
+/** A tightness test nobody performed. Distinct from N/A, which is a judgement. */
+export const NOT_TESTED = 'Not tested';
+
 /** Fields that mean the same thing on both forms and carry straight over. */
 const DIRECT_APPLIANCE_FIELDS = [
   'location',
@@ -56,8 +59,10 @@ export function applianceToCp12(appliance) {
   // field — it is always kW there, and kW/h is the CP12 default.
   if (appliance.heatInput) next.heatInput = appliance.heatInput;
 
-  // These two asked the same question in the same words.
+  // These asked the same question in the same words. The service record's
+  // flue flow test is the smoke pellet test by another name.
   if (appliance.spillageTest) next.spillageTest = appliance.spillageTest;
+  if (appliance.flueFlowTest) next.smokePelletFlueTest = appliance.flueFlowTest;
   if (appliance.ventilationAdequate) next.adequateVentilation = appliance.ventilationAdequate;
 
   // "Safety device operation: Pass" is the same finding as "safety devices
@@ -74,31 +79,127 @@ export function applianceToCp12(appliance) {
   if (appliance.applianceCondition === 'Safe') next.applianceSafeToUse = 'Yes';
   else if (appliance.applianceCondition === 'Unsafe') next.applianceSafeToUse = 'No';
 
+  applyBoilerDefaults(next);
+
   // Deliberately NOT carried across, because the service record never asked:
   //   landlordsAppliance, satisfactoryTermination, flueVisualCondition,
-  //   applianceVisualCheck, smokePelletFlueTest
+  //   applianceVisualCheck
   return next;
 }
 
+/** Whether a CP12 appliance is a boiler, going on its free-text type. */
+export function isBoiler(appliance) {
+  return /boiler/i.test(appliance?.type ?? '');
+}
+
+/**
+ * A boiler's spillage and smoke pellet tests default to N/A.
+ *
+ * Both are open-flue tests. A room-sealed boiler has nothing to spill into the
+ * room, so the honest answer is "not applicable" rather than a blank an
+ * engineer has to clear every single time. Only ever applied to a blank field,
+ * so a real Pass or Fail — from the service record or typed here — always
+ * wins, and it is never applied to a hob, cooker or fire where the test does
+ * mean something.
+ */
+export function applyBoilerDefaults(appliance) {
+  if (!isBoiler(appliance)) return appliance;
+  if (!appliance.spillageTest) appliance.spillageTest = 'N/A';
+  if (!appliance.smokePelletFlueTest) appliance.smokePelletFlueTest = 'N/A';
+  return appliance;
+}
+
+/**
+ * Everything the engineer wrote down, gathered where the certificate can hold it.
+ *
+ * A service record records defects, remedial action, recommended work, parts
+ * and notes PER APPLIANCE. A CP12 has no per-appliance free text at all — it
+ * has three boxes for the whole certificate. So the appliance text is folded
+ * into those three, each line named by the appliance it came from.
+ *
+ * This is the fix for the worst bug in the first cut: copying a record with
+ * defects produced a certificate with the defects box empty, while the banner
+ * said everything had come across. Losing a recorded defect off a gas safety
+ * certificate is the single most damaging thing this feature could do.
+ */
+export function gatherNarrative(pdfData) {
+  const appliances = Array.isArray(pdfData?.appliances) ? pdfData.appliances : [];
+  const final = pdfData?.finalInfo ?? {};
+
+  const faults = [];
+  const rectification = [];
+  const carriedOut = [];
+
+  const named = (appliance, index, value) => {
+    const where = (appliance.location || '').trim()
+      || (appliance.category || '').trim()
+      || `Appliance ${index + 1}`;
+    return `${where}: ${String(value).trim()}`;
+  };
+
+  appliances.forEach((appliance, index) => {
+    if (appliance.defectsFound) faults.push(named(appliance, index, appliance.defectsFound));
+    if (appliance.remedialActionTaken) {
+      rectification.push(named(appliance, index, appliance.remedialActionTaken));
+    }
+    if (appliance.recommendedWork) {
+      rectification.push(named(appliance, index, appliance.recommendedWork));
+    }
+    if (appliance.partsReplaced) {
+      carriedOut.push(named(appliance, index, `parts fitted — ${appliance.partsReplaced}`));
+    }
+    if (appliance.engineerNotes) carriedOut.push(named(appliance, index, appliance.engineerNotes));
+
+    // Readings a service record takes that a CP12 has no column for. Kept as
+    // a line of text rather than dropped, so the certificate still carries
+    // what was measured.
+    const readings = [
+      ['burner pressure', appliance.burnerPressure],
+      ['standing pressure', appliance.standingPressure],
+      ['gas soundness', appliance.gasSoundness],
+      ['fuel', appliance.fuelType],
+    ].filter(([, v]) => v).map(([label, v]) => `${label} ${v}`);
+    if (readings.length) carriedOut.push(named(appliance, index, readings.join(', ')));
+  });
+
+  // The record's own installation-wide boxes go in first, ahead of the
+  // per-appliance detail.
+  if (final.overallFaults) faults.unshift(String(final.overallFaults).trim());
+  if (final.additionalWork) rectification.unshift(String(final.additionalWork).trim());
+
+  return {
+    faults: faults.join('\n'),
+    rectificationWork: rectification.join('\n'),
+    workCarriedOut: carriedOut.join('\n'),
+  };
+}
+
 /** The parts of the final checks a service record genuinely answered. */
-export function finalChecksToCp12(finalInfo) {
+export function finalChecksToCp12(finalInfo, pdfData) {
   const checks = { ...EMPTY_FINAL_CHECKS };
-  if (!finalInfo) return checks;
+  if (!finalInfo && !pdfData) return checks;
+  const info = finalInfo ?? {};
 
-  if (finalInfo.tightnessTestPerformed) checks.tightnessTest = finalInfo.tightnessTestPerformed;
-  if (finalInfo.emergencyControlAccessible) checks.ecvAccessible = finalInfo.emergencyControlAccessible;
-  if (finalInfo.coAlarmFitted) checks.coAlarmFitted = finalInfo.coAlarmFitted;
-  if (finalInfo.coAlarmTested) checks.coAlarmTestSatisfactory = finalInfo.coAlarmTested;
-  if (finalInfo.coAlarmInDate) checks.coAlarmInDate = finalInfo.coAlarmInDate;
+  if (info.emergencyControlAccessible) checks.ecvAccessible = info.emergencyControlAccessible;
+  if (info.coAlarmFitted) checks.coAlarmFitted = info.coAlarmFitted;
+  if (info.coAlarmTested) checks.coAlarmTestSatisfactory = info.coAlarmTested;
+  if (info.coAlarmInDate) checks.coAlarmInDate = info.coAlarmInDate;
 
-  if (finalInfo.overallFaults) checks.faults = finalInfo.overallFaults;
-  if (finalInfo.additionalWork) checks.rectificationWork = finalInfo.additionalWork;
+  // A tightness test that was never recorded is "Not tested", not blank and
+  // not N/A. The certificate has to say which, because a reader cannot tell
+  // an untested installation from an unticked box.
+  checks.tightnessTest = info.tightnessTestPerformed || NOT_TESTED;
+
+  const narrative = gatherNarrative(pdfData ?? { finalInfo: info });
+  checks.faults = narrative.faults;
+  checks.rectificationWork = narrative.rectificationWork;
+  checks.workCarriedOut = narrative.workCarriedOut;
 
   // Deliberately NOT mapped: visualInspection and equipotentialBonding are
   // CP12 questions with no equivalent on a service record, and
   // gasMeterCondition / pipeworkCondition / ventilationSatisfactory are
-  // service-record questions with no CP12 field. Carrying either across would
-  // be putting words in the engineer's mouth.
+  // service-record questions with no CP12 field — their answers travel in the
+  // narrative above rather than being guessed into a tickbox.
   return checks;
 }
 
@@ -112,6 +213,7 @@ export function finalChecksToCp12(finalInfo) {
 export function serviceRecordToCp12(pdfData, { today = new Date() } = {}) {
   const data = pdfData ?? {};
   const appliances = Array.isArray(data.appliances) ? data.appliances : [];
+  const inspection = toDateInput(data.serviceDate || today);
 
   return {
     // The customer on a service record is whoever is paying; on a CP12 that
@@ -132,32 +234,96 @@ export function serviceRecordToCp12(pdfData, { today = new Date() } = {}) {
     propertyAddress: data.propertyAddress ?? '',
 
     appliances: appliances.map(applianceToCp12),
-    finalChecks: finalChecksToCp12(data.finalInfo),
+    finalChecks: finalChecksToCp12(data.finalInfo, data),
 
-    inspectionDate: toDateInput(today),
-    nextDueDate: toDateInput(addYears(today, 1)),
+    // The inspection happened on the day the service happened — that is the
+    // visit being certified. Stamping today's date on it would certify a
+    // visit that did not take place, and quietly move the renewal with it.
+    inspectionDate: inspection,
+    nextDueDate: toDateInput(addYears(inspection || toDateInput(today), 1)),
     renewalReminderEnabled: data.renewalReminderEnabled ?? true,
 
-    // Never carried. A signature is consent to one document.
+    // Never carried. A signature is consent to one document, and a handover
+    // the engineer has not yet made is not ours to assert.
+    receivedByName: '',
+    receivedByDate: '',
     customerSignature: '',
     certRef: '',
   };
 }
 
-/** Which fields a conversion left for the engineer, so the form can say so. */
-export function unansweredAfterConversion(cp12Data) {
-  const missing = [];
-  for (const appliance of cp12Data?.appliances ?? []) {
-    const blanks = [
-      ['landlordsAppliance', "Landlord's appliance"],
-      ['satisfactoryTermination', 'Flue termination satisfactory'],
-      ['flueVisualCondition', 'Flue visual condition'],
-      ['applianceVisualCheck', 'Appliance visual check'],
-    ].filter(([key]) => !appliance[key]).map(([, label]) => label);
+/**
+ * Every blank on the certificate, named.
+ *
+ * The first version listed four fields it knew about and said nothing of the
+ * rest, so a blank smoke pellet test or an unanswered bonding check was
+ * invisible — worse than no banner, because the banner implied it was
+ * complete.
+ *
+ * This is INFORMATION, never a gate. An engineer leaves fields blank on
+ * purpose, and a certificate with deliberate blanks must still preview, save
+ * and send. Nothing here returns a validation error; it returns a list.
+ */
 
-    if (blanks.length) missing.push({ appliance: appliance.location || 'Appliance', fields: blanks });
-  }
-  return missing;
+const APPLIANCE_LABELS = {
+  location: 'Location', make: 'Make', model: 'Model', type: 'Type',
+  serialNumber: 'Serial number', gcNumber: 'GC number', flueType: 'Flue type',
+  operatingPressure: 'Operating pressure', heatInput: 'Heat input',
+  safetyDevices: 'Safety devices', spillageTest: 'Spillage test',
+  smokePelletFlueTest: 'Smoke pellet flue test',
+  satisfactoryTermination: 'Satisfactory termination',
+  flueVisualCondition: 'Flue visual condition',
+  adequateVentilation: 'Adequate ventilation',
+  landlordsAppliance: "Landlord's appliance",
+  inspected: 'Inspected', applianceVisualCheck: 'Appliance visual check',
+  applianceServiced: 'Appliance serviced', applianceSafeToUse: 'Appliance safe to use',
+};
+
+const FINAL_LABELS = {
+  visualInspection: 'Satisfactory visual inspection',
+  ecvAccessible: 'ECV accessible',
+  tightnessTest: 'Tightness test',
+  equipotentialBonding: 'Equipotential bonding',
+  coAlarmFitted: 'CO alarm fitted',
+  coAlarmTestSatisfactory: 'CO alarm test satisfactory',
+  coAlarmTestDate: 'CO alarm test date',
+  coAlarmExpiryDate: 'CO alarm expiry date',
+  coAlarmInDate: 'CO alarm within date',
+  smokeAlarmFitted: 'Smoke alarm fitted',
+  smokeAlarmTested: 'Smoke alarm tested',
+};
+
+/** Free text is blank far more often than not, and that is unremarkable. */
+const NOT_WORTH_MENTIONING = new Set(['faults', 'rectificationWork', 'workCarriedOut']);
+
+/** The FGA readings, which are blank on plenty of legitimate certificates. */
+const OPTIONAL_APPLIANCE_FIELDS = new Set(['fgaLow', 'fgaHigh', 'heatInputUnit']);
+
+export function unansweredAfterConversion(cp12Data) {
+  const groups = [];
+
+  (cp12Data?.appliances ?? []).forEach((appliance, index) => {
+    const blanks = Object.keys(APPLIANCE_LABELS)
+      .filter(key => !OPTIONAL_APPLIANCE_FIELDS.has(key))
+      .filter(key => !String(appliance[key] ?? '').trim())
+      .map(key => APPLIANCE_LABELS[key]);
+
+    if (blanks.length) {
+      groups.push({
+        appliance: appliance.location || appliance.type || `Appliance ${index + 1}`,
+        fields: blanks,
+      });
+    }
+  });
+
+  const finalBlanks = Object.keys(FINAL_LABELS)
+    .filter(key => !NOT_WORTH_MENTIONING.has(key))
+    .filter(key => !String(cp12Data?.finalChecks?.[key] ?? '').trim())
+    .map(key => FINAL_LABELS[key]);
+
+  if (finalBlanks.length) groups.push({ appliance: 'Final checks', fields: finalBlanks });
+
+  return groups;
 }
 
 function addYears(date, years) {

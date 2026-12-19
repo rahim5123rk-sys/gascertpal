@@ -8,6 +8,7 @@ import {
   formatMoney,
   isGasForm,
   matchesSearch,
+  propertyAddressOf,
   resolveDocumentGrandTotal,
   siteAddressLine,
 } from '../lib/documents';
@@ -85,7 +86,14 @@ export default function DocumentList({ mode }) {
         row.reference,
         row.customer_snapshot?.name,
         row.customer_snapshot?.company_name,
-        siteAddressLine(row),
+        // The property, which for a certificate lives in the locked payload
+        // and was previously in nothing that search could see — so a street
+        // name found no certificates at all.
+        propertyAddressOf(row),
+        // And the landlord's own address, so searching either still works.
+        row.customer_snapshot?.address_line_1,
+        row.customer_snapshot?.city,
+        row.customer_snapshot?.postal_code,
         documentLabel(row),
         row.status,
       ], search));
