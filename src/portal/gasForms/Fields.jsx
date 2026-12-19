@@ -137,26 +137,66 @@ export function MeasureField({ label, value, unit, units, onChange, onUnitChange
 }
 
 /**
- * Flue gas analyser readings.
+ * Flue gas analyser readings, each with its own N/A.
  *
- * Typed in by hand here. The app can pull these off a TPI analyser over
+ * The app puts an N/A toggle beside CO, CO₂ and Ratio on the CP12 and the
+ * service record (and deliberately not on commissioning or installation,
+ * where a reading is always expected). Pressing it writes the literal "N/A"
+ * and greys the box; pressing again clears it back to empty, which is the
+ * difference between "measured as not applicable" and "not filled in yet".
+ *
+ * Typed by hand here. The app can pull these off a TPI analyser over
  * Bluetooth; a browser cannot, which is the one place this screen is
  * deliberately less capable than the phone.
  */
-export function FgaField({ label, value, onChange }) {
+export function FgaField({ label, value, onChange, showNA = true }) {
   const reading = value ?? { co: '', co2: '', ratio: '' };
-  const set = (key) => (v) => onChange({ ...reading, [key]: v });
+  const set = (key, v) => onChange({ ...reading, [key]: v });
+  const toggleNA = (key) => set(key, reading[key] === 'N/A' ? '' : 'N/A');
+
+  const parts = [
+    ['co', 'CO ppm'],
+    ['co2', 'CO\u2082 %'],
+    ['ratio', 'Ratio'],
+  ];
 
   return (
     <div>
       <span className="gp-label">{label}</span>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
-        <input className="gp-input" value={reading.co ?? ''} placeholder="CO ppm"
-               onChange={(e) => set('co')(e.target.value)} />
-        <input className="gp-input" value={reading.co2 ?? ''} placeholder="CO₂ %"
-               onChange={(e) => set('co2')(e.target.value)} />
-        <input className="gp-input" value={reading.ratio ?? ''} placeholder="Ratio"
-               onChange={(e) => set('ratio')(e.target.value)} />
+        {parts.map(([key, placeholder]) => {
+          const na = reading[key] === 'N/A';
+          return (
+            <div key={key} style={{ display: 'flex', gap: 4 }}>
+              <input
+                className="gp-input"
+                value={na ? '' : (reading[key] ?? '')}
+                placeholder={na ? 'N/A' : placeholder}
+                disabled={na}
+                inputMode="decimal"
+                onChange={(e) => set(key, e.target.value)}
+                style={{ flex: 1, minWidth: 0, opacity: na ? 0.55 : 1 }}
+              />
+              {showNA && (
+                <button
+                  type="button"
+                  className="gp-btn"
+                  aria-pressed={na}
+                  title={`Mark ${placeholder} as not applicable`}
+                  onClick={() => toggleNA(key)}
+                  style={{
+                    padding: '0 8px', fontSize: 11, fontWeight: 700, lineHeight: 1,
+                    background: na ? 'var(--gp-accent)' : 'transparent',
+                    color: na ? '#fff' : 'inherit',
+                    borderColor: na ? 'var(--gp-accent)' : undefined,
+                  }}
+                >
+                  N/A
+                </button>
+              )}
+            </div>
+          );
+        })}
       </div>
     </div>
   );
@@ -179,7 +219,8 @@ export function Field({ field, values, onChange }) {
     case 'date':
       return <TextField label={field.label} value={values[field.key]} type="date" onChange={set} />;
     case 'fga':
-      return <FgaField label={field.label} value={values[field.key]} onChange={set} />;
+      return <FgaField label={field.label} value={values[field.key]}
+                       showNA={field.showNA !== false} onChange={set} />;
     case 'measure':
       return (
         <MeasureField

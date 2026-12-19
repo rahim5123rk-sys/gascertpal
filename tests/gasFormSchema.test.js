@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import {
   CP12_APPLIANCE_SECTIONS, CP12_FINAL_SECTIONS,
   SERVICE_APPLIANCE_IDENTIFICATION, SERVICE_APPLIANCE_READINGS,
@@ -127,5 +128,31 @@ test('no two fields in one section share a key', () => {
   for (const section of [...CP12_APPLIANCE_SECTIONS, ...CP12_FINAL_SECTIONS, ...SERVICE_FINAL_SECTIONS]) {
     const keys = keysOf(section.fields);
     assert.equal(new Set(keys).size, keys.length, `duplicate key in "${section.title}"`);
+  }
+});
+
+// ─── N/A where the app offers it ────────────────────────────────
+
+test('the FGA readings carry an N/A toggle, as they do in the app', async () => {
+  // The app shows one beside CO, CO₂ and Ratio on the CP12 and the service
+  // record, and hides it on commissioning and installation where a reading
+  // is always expected. The portal has only the first two forms, so it is on.
+  const source = await readFile(
+    new URL('../src/portal/gasForms/Fields.jsx', import.meta.url), 'utf8');
+
+  assert.match(source, /showNA = true/, 'the toggle is on by default');
+  assert.match(source, /reading\[key\] === 'N\/A' \? '' : 'N\/A'/,
+               'pressing it toggles rather than only setting');
+  assert.match(source, /disabled=\{na\}/, 'an N/A reading is not also typed into');
+});
+
+test('every FGA field in the schema gets the toggle', () => {
+  const fga = [
+    ...CP12_APPLIANCE_SECTIONS.flatMap(s => s.fields),
+  ].filter(f => f.type === 'fga');
+
+  assert.ok(fga.length >= 2, 'low and high fire');
+  for (const field of fga) {
+    assert.notEqual(field.showNA, false, `${field.key} should offer N/A`);
   }
 });
