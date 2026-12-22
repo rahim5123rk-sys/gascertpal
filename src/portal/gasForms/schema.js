@@ -234,7 +234,7 @@ export const SERVICE_FINAL_SECTIONS = [
     title: 'Findings',
     fields: [
       notes('overallFaults', 'Overall Faults', 'Anything found across the installation'),
-      notes('additionalWork', 'Additional Work', 'Work carried out or still needed'),
+      notes('additionalWork', 'Additional Work', 'Describe any additional work needed'),
     ],
   },
 ];

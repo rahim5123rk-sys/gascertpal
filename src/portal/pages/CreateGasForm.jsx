@@ -476,8 +476,9 @@ export default function CreateGasForm() {
           <strong>Carried over from {carriedOver.from}.</strong>
           <p className="gp-muted" style={{ marginTop: 6 }}>
             Everything the service record recorded has come across, including any
-            defects and remedial work. The inspection date is the date of the
-            service, and the renewal is twelve months after it.
+            defects and remedial work. Recommended work and failed installation
+            checks are listed under faults. The inspection date is the date of
+            the service, and the renewal is twelve months after it.
           </p>
         </div>
       )}

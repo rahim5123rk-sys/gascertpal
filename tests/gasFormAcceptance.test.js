@@ -57,7 +57,8 @@ test('the defects and the remedial work come across', () => {
   const out = converted();
   assert.match(out.finalChecks.faults, /Cracked heat exchanger seal/);
   assert.match(out.finalChecks.rectificationWork, /Seal replaced/);
-  assert.match(out.finalChecks.rectificationWork, /Expansion vessel/);
+  assert.match(out.finalChecks.faults, /Recommended, not carried out: Expansion vessel/);
+  assert.doesNotMatch(out.finalChecks.rectificationWork, /Expansion vessel/);
 });
 
 test("the boiler's spillage and smoke pellet tests read N/A", () => {

@@ -17,7 +17,7 @@
  */
 
 import { EMPTY_APPLIANCE, EMPTY_FINAL_CHECKS } from '../appTemplate/types/cp12.ts';
-import { parseStoredDate, plusTwelveMonths, storedToday, toStoredDate } from './dates.js';
+import { plusTwelveMonths, storedToday, toStoredDate } from './dates.js';
 
 /** Fields that mean the same thing on both forms and carry straight over. */
 const DIRECT_APPLIANCE_FIELDS = [
@@ -107,6 +107,17 @@ export function applyBoilerDefaults(appliance) {
   return appliance;
 }
 
+/** Installation checks a CP12 has no tickbox for. A "No" is a fault. */
+const INSTALLATION_CHECKS = [
+  ['gasMeterCondition', 'Gas meter in good condition'],
+  ['pipeworkCondition', 'Pipework condition satisfactory'],
+  ['ventilationSatisfactory', 'Ventilation satisfactory'],
+];
+
+/** Free text on one line: the certificate collapses line breaks when printed. */
+const oneLine = (value) => String(value)
+  .split(/\r?\n/).map(line => line.trim()).filter(Boolean).join('; ');
+
 /**
  * Everything the engineer wrote down, gathered where the certificate can hold it.
  *
@@ -119,6 +130,9 @@ export function applyBoilerDefaults(appliance) {
  * defects produced a certificate with the defects box empty, while the banner
  * said everything had come across. Losing a recorded defect off a gas safety
  * certificate is the single most damaging thing this feature could do.
+ *
+ * Recommended work goes with the faults, labelled. The other two boxes are
+ * headed "carried out", and would certify work nobody has done.
  */
 export function gatherNarrative(pdfData) {
   const appliances = Array.isArray(pdfData?.appliances) ? pdfData.appliances : [];
@@ -132,7 +146,7 @@ export function gatherNarrative(pdfData) {
     const where = (appliance.location || '').trim()
       || (appliance.category || '').trim()
       || `Appliance ${index + 1}`;
-    return `${where}: ${String(value).trim()}`;
+    return `${where}: ${oneLine(value)}`;
   };
 
   appliances.forEach((appliance, index) => {
@@ -141,7 +155,9 @@ export function gatherNarrative(pdfData) {
       rectification.push(named(appliance, index, appliance.remedialActionTaken));
     }
     if (appliance.recommendedWork) {
-      rectification.push(named(appliance, index, appliance.recommendedWork));
+      faults.push(named(
+        appliance, index, `Recommended, not carried out: ${appliance.recommendedWork}`,
+      ));
     }
     if (appliance.partsReplaced) {
       carriedOut.push(named(appliance, index, `parts fitted — ${appliance.partsReplaced}`));
@@ -160,15 +176,22 @@ export function gatherNarrative(pdfData) {
     if (readings.length) carriedOut.push(named(appliance, index, readings.join(', ')));
   });
 
-  // The record's own installation-wide boxes go in first, ahead of the
-  // per-appliance detail.
-  if (final.overallFaults) faults.unshift(String(final.overallFaults).trim());
-  if (final.additionalWork) rectification.unshift(String(final.additionalWork).trim());
+  // The installation-wide findings go in first, ahead of the per-appliance
+  // detail. The service record prints additionalWork as "Additional Work
+  // Recommended", so it keeps that meaning here.
+  const installation = INSTALLATION_CHECKS
+    .filter(([key]) => final[key] === 'No')
+    .map(([, label]) => `${label}: No`);
+  if (final.overallFaults) installation.unshift(oneLine(final.overallFaults));
+  if (final.additionalWork) {
+    installation.push(`Additional work recommended: ${oneLine(final.additionalWork)}`);
+  }
+  faults.unshift(...installation);
 
   return {
-    faults: faults.join('\n'),
-    rectificationWork: rectification.join('\n'),
-    workCarriedOut: carriedOut.join('\n'),
+    faults: faults.join('; '),
+    rectificationWork: rectification.join('; '),
+    workCarriedOut: carriedOut.join('; '),
   };
 }
 
@@ -196,8 +219,8 @@ export function finalChecksToCp12(finalInfo, pdfData) {
   // Deliberately NOT mapped: visualInspection and equipotentialBonding are
   // CP12 questions with no equivalent on a service record, and
   // gasMeterCondition / pipeworkCondition / ventilationSatisfactory are
-  // service-record questions with no CP12 field — their answers travel in the
-  // narrative above rather than being guessed into a tickbox.
+  // service-record questions with no CP12 field — a "No" is written into the
+  // faults above rather than being guessed into a tickbox.
   return checks;
 }
 

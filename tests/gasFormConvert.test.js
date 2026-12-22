@@ -178,7 +178,7 @@ test('the final checks both forms share come across', () => {
     coAlarmTested: 'Yes',
     coAlarmInDate: 'Yes',
     overallFaults: 'None found',
-    additionalWork: 'Replaced seal',
+    additionalWork: 'Fit a filter',
   });
 
   assert.equal(out.tightnessTest, 'Yes');
@@ -186,8 +186,8 @@ test('the final checks both forms share come across', () => {
   assert.equal(out.coAlarmFitted, 'Yes');
   assert.equal(out.coAlarmTestSatisfactory, 'Yes');
   assert.equal(out.coAlarmInDate, 'Yes');
-  assert.equal(out.faults, 'None found');
-  assert.equal(out.rectificationWork, 'Replaced seal');
+  assert.equal(out.faults, 'None found; Additional work recommended: Fit a filter');
+  assert.equal(out.rectificationWork, '');
 });
 
 test('CP12-only final checks stay blank', () => {
@@ -304,7 +304,8 @@ test('defects and remedial work carry over, named by appliance', () => {
   assert.match(out.finalChecks.faults, /Kitchen/);
   assert.match(out.finalChecks.faults, /Nothing else found/);
   assert.match(out.finalChecks.rectificationWork, /Replaced seal/);
-  assert.match(out.finalChecks.rectificationWork, /expansion vessel/);
+  assert.match(out.finalChecks.faults, /Kitchen: Recommended, not carried out: Replace expansion vessel/);
+  assert.doesNotMatch(out.finalChecks.rectificationWork, /expansion vessel/);
   assert.match(out.finalChecks.workCarriedOut, /Door seal/);
   assert.match(out.finalChecks.workCarriedOut, /Customer advised/);
 });
@@ -343,6 +344,44 @@ test('a blank tightness test is listed in the blanks', () => {
   const out = serviceRecordToCp12({ finalInfo: {} });
   const final = unansweredAfterConversion(out).find(g => g.appliance === 'Final checks');
   assert.ok(final.fields.includes('Tightness test'));
+});
+
+// ─── Nothing misreported ────────────────────────────────────────
+
+test('recommended work is never certified as work carried out', () => {
+  const { finalChecks } = serviceRecordToCp12({
+    appliances: [{ ...appliance, recommendedWork: 'Replace flue seal' }],
+    finalInfo: { additionalWork: 'Upgrade meter pipework' },
+  });
+  assert.match(finalChecks.faults, /Recommended, not carried out: Replace flue seal/);
+  assert.match(finalChecks.faults, /Additional work recommended: Upgrade meter pipework/);
+  assert.doesNotMatch(
+    finalChecks.rectificationWork + finalChecks.workCarriedOut,
+    /flue seal|meter pipework/,
+  );
+});
+
+test('each failed installation check is recorded as a fault', () => {
+  for (const [key, text] of [
+    ['gasMeterCondition', 'Gas meter in good condition: No'],
+    ['pipeworkCondition', 'Pipework condition satisfactory: No'],
+    ['ventilationSatisfactory', 'Ventilation satisfactory: No'],
+  ]) {
+    assert.equal(finalChecksToCp12({ [key]: 'No' }).faults, text);
+    for (const fine of ['Yes', 'N/A', '']) {
+      assert.equal(finalChecksToCp12({ [key]: fine }).faults, '', `${key} ${fine}`);
+    }
+  }
+});
+
+test('notes stay separated on a certificate that collapses line breaks', () => {
+  const { finalChecks } = serviceRecordToCp12({
+    appliances: [
+      { location: 'Kitchen', defectsFound: 'Seal gone\nCase loose' },
+      { location: 'Lounge', defectsFound: 'Pilot unstable' },
+    ],
+  });
+  assert.equal(finalChecks.faults, 'Kitchen: Seal gone; Case loose; Lounge: Pilot unstable');
 });
 
 // ─── Robustness ─────────────────────────────────────────────────
