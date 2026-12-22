@@ -35,7 +35,7 @@ export default function CTA() {
               Join gas engineers across the UK who finish their paperwork on site, get paid faster, and take their evenings back.
             </p>
             <a
-              href="https://apps.apple.com/us/app/gaspilot/id6760321543"
+              href="https://apps.apple.com/gb/app/gaspilot/id6760321543"
               target="_blank"
               rel="noopener noreferrer"
               className="btn-primary btn-lg"

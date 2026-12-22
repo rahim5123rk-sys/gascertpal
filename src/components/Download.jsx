@@ -107,7 +107,7 @@ export default function Download() {
               </ul>
 
               <a
-                href="https://apps.apple.com/us/app/gaspilot/id6760321543"
+                href="https://apps.apple.com/gb/app/gaspilot/id6760321543"
                 target="_blank"
                 rel="noopener noreferrer"
                 className={plan.highlight ? 'btn-primary w-full text-center' : 'btn-ghost w-full text-center'}
@@ -122,7 +122,7 @@ export default function Download() {
         <div className={`text-center ${inView ? 'opacity-0 animate-fade-up animation-delay-200' : 'opacity-0'}`}>
           <p className="text-[var(--fg-dim)] text-xs font-medium uppercase tracking-widest mb-6">Available now on the App Store</p>
           <a
-            href="https://apps.apple.com/us/app/gaspilot/id6760321543"
+            href="https://apps.apple.com/gb/app/gaspilot/id6760321543"
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-3 card px-6 py-3.5 rounded-xl"

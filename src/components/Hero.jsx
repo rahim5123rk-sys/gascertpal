@@ -1,13 +1,3 @@
-const Stars = () => (
-  <span className="flex items-center gap-0.5 text-[#fbbf24]" aria-hidden="true">
-    {[...Array(5)].map((_, i) => (
-      <svg key={i} className="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor">
-        <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.196-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118L2.077 10.1c-.783-.57-.38-1.81.588-1.81h4.915a1 1 0 00.95-.69l1.519-4.674z" />
-      </svg>
-    ))}
-  </span>
-)
-
 export default function Hero() {
   return (
     <section className="min-h-svh flex items-center relative overflow-hidden">
@@ -23,7 +13,7 @@ export default function Hero() {
 
             <p className="opacity-0 animate-fade-up badge-pill mb-8">
               <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent)] animate-pulse-dot" aria-hidden="true" />
-              Now Available on the App Store
+              Gas safety certificate app for UK engineers
             </p>
 
             <h1 className="opacity-0 animate-fade-up animation-delay-75 text-[2.5rem] sm:text-[3.25rem] lg:text-[4rem] font-bold text-[var(--fg)] leading-[1.08] mb-8">
@@ -37,7 +27,7 @@ export default function Hero() {
 
             <div className="opacity-0 animate-fade-up animation-delay-200 flex flex-col sm:flex-row items-center gap-4">
               <a
-                href="https://apps.apple.com/us/app/gaspilot/id6760321543"
+                href="https://apps.apple.com/gb/app/gaspilot/id6760321543"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="btn-primary btn-lg btn-block-mobile"
@@ -49,14 +39,7 @@ export default function Hero() {
               </a>
             </div>
 
-            <div className="opacity-0 animate-fade-up animation-delay-300 mt-10 flex items-center justify-center lg:justify-start gap-3">
-              <Stars />
-              <span className="text-xs text-[var(--fg-muted)] font-medium">
-                Rated 4.9/5 by gas engineers across the UK
-              </span>
-            </div>
-
-            <div className="opacity-0 animate-fade-up animation-delay-400 mt-6 flex items-center gap-6 text-xs text-[var(--fg-dim)] font-medium tracking-wide">
+            <div className="opacity-0 animate-fade-up animation-delay-300 mt-10 flex items-center gap-6 text-xs text-[var(--fg-dim)] font-medium tracking-wide">
               <span>Gas Safe Compliant</span>
               <span className="w-px h-3 bg-[var(--border-hover)]" />
               <span>Works Offline</span>
@@ -73,13 +56,13 @@ export default function Hero() {
                 <div className="absolute top-5 left-1/2 -translate-x-1/2 w-20 h-5 bg-black rounded-full z-10" />
                 <div className="rounded-[2rem] overflow-hidden bg-white">
                   <img
-                    src="/screen-dashboard.png"
+                    src="/screens/dashboard.webp"
                     alt="GasPilot app dashboard showing jobs, schedule and gas safety record shortcuts"
                     className="w-full h-auto block"
                     fetchPriority="high"
                     loading="eager"
-                    width="550"
-                    height="1110"
+                    width="720"
+                    height="1564"
                   />
                 </div>
               </div>

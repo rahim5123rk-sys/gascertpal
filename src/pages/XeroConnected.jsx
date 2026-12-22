@@ -17,6 +17,7 @@ export default function XeroConnected() {
         title="Xero Connected - GasPilot"
         description="Xero has been connected to your GasPilot account."
         path="/xero-connected"
+        noindex
       />
 
       <div className="py-16 sm:py-24">

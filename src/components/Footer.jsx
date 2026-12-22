@@ -16,7 +16,7 @@ export default function Footer() {
               The gas safety certificate app for Gas Safe registered engineers. Gas Safety Records, invoices, quotes and job management - all from your phone.
             </p>
             <a
-              href="https://apps.apple.com/us/app/gaspilot/id6760321543"
+              href="https://apps.apple.com/gb/app/gaspilot/id6760321543"
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-2 text-sm text-[var(--accent)] hover:underline"
@@ -35,6 +35,7 @@ export default function Footer() {
               <li><Link to="/about" className="hover:text-[var(--fg)] transition-colors">About</Link></li>
               <li><Link to="/features" className="hover:text-[var(--fg)] transition-colors">Features</Link></li>
               <li><a href="/#download" className="hover:text-[var(--fg)] transition-colors">Pricing</a></li>
+              <li><Link to="/guides" className="hover:text-[var(--fg)] transition-colors">Guides</Link></li>
               <li><a href="/#faq" className="hover:text-[var(--fg)] transition-colors">FAQ</a></li>
               <li><a href="/#download" className="hover:text-[var(--fg)] transition-colors">Download</a></li>
             </ul>

@@ -12,6 +12,9 @@ const Privacy = lazy(() => import('./pages/Privacy'))
 const Terms = lazy(() => import('./pages/Terms'))
 const FeaturesPage = lazy(() => import('./pages/Features'))
 const Legal = lazy(() => import('./pages/Legal'))
+const Guides = lazy(() => import('./pages/guides/Guides'))
+const GuideRecord = lazy(() => import('./pages/guides/LandlordGasSafetyRecord'))
+const GuideRules = lazy(() => import('./pages/guides/LandlordGasSafetyRules'))
 const Team = lazy(() => import('./pages/Team'))
 const ForgotPassword = lazy(() => import('./pages/ForgotPassword'))
 const ResetPassword = lazy(() => import('./pages/ResetPassword'))
@@ -49,6 +52,9 @@ function App() {
           <Route path="/" element={<Home />} />
           <Route path="/about" element={<About />} />
           <Route path="/features" element={<FeaturesPage />} />
+          <Route path="/guides" element={<Guides />} />
+          <Route path="/guides/landlord-gas-safety-record" element={<GuideRecord />} />
+          <Route path="/guides/landlord-gas-safety-rules" element={<GuideRules />} />
           <Route path="/legal" element={<Legal />} />
           <Route path="/privacy" element={<Privacy />} />
           <Route path="/terms" element={<Terms />} />

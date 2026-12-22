@@ -33,7 +33,7 @@ export default function ForgotPassword() {
 
   return (
     <>
-      <SEO title="Forgot password - GasPilot" description="Reset your GasPilot password." />
+      <SEO title="Forgot password - GasPilot" description="Reset your GasPilot password." path="/forgot-password" noindex />
       <section className="mx-auto max-w-md px-4 py-16">
         <h1 className="text-2xl font-semibold text-neutral-900 mb-2">Forgot your password?</h1>
         <p className="text-sm text-neutral-600 mb-6">

@@ -165,7 +165,7 @@ export default function Team() {
 
   return (
     <>
-      <SEO title="Manage Team - GasPilot" description="Add and manage worker seats for your GasPilot team." />
+      <SEO title="Manage Team - GasPilot" description="Add and manage worker seats for your GasPilot team." path="/team" noindex />
 
       <section className="max-w-3xl mx-auto px-6 py-20">
         <Link to="/" className="text-sm text-neutral-500 hover:text-neutral-800">&larr; Back to home</Link>

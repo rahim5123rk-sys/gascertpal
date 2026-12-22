@@ -2,12 +2,12 @@ import { useState } from 'react'
 import { useInView } from '../hooks/useInView'
 
 const screens = [
-  { src: '/screen-dashboard.png', label: 'Dashboard', desc: 'Your schedule, quick actions and upcoming renewals - everything at a glance.' },
-  { src: '/screen-calendar.png', label: 'Calendar', desc: 'View your week, day or month. Track every job and never miss an appointment.' },
-  { src: '/screen-forms.png', label: 'Gas Forms', desc: 'Gas safety certificates, warning notices, service records and more in minutes.' },
-  { src: '/screen-gas-cert.png', label: 'Gas Certificate', desc: 'Professional landlord gas safety records with automatic renewal reminders.' },
-  { src: '/screen-tools.png', label: 'Tools', desc: 'Gas rate calculator, ventilation sizing, water hardness lookup and boiler manuals.' },
-  { src: '/screen-jobs.png', label: 'Jobs', desc: 'Manage your whole team\'s active and completed jobs from one screen.' },
+  { src: '/screens/dashboard.webp', label: 'Dashboard', desc: 'Your schedule, quick actions and upcoming renewals - everything at a glance.' },
+  { src: '/screens/calendar.webp', label: 'Calendar', desc: 'View your week, day or month. Track every job and never miss an appointment.' },
+  { src: '/screens/forms.webp', label: 'Gas Forms', desc: 'Gas safety certificates, warning notices, service records and more in minutes.' },
+  { src: '/screens/gas-cert.webp', label: 'Gas Certificate', desc: 'Professional landlord gas safety records with automatic renewal reminders.' },
+  { src: '/screens/tools.webp', label: 'Tools', desc: 'Gas rate calculator, ventilation sizing, water hardness lookup and boiler manuals.' },
+  { src: '/screens/jobs.webp', label: 'Jobs', desc: 'Manage your whole team\'s active and completed jobs from one screen.' },
 ]
 
 export default function Screenshots() {
@@ -40,10 +40,11 @@ export default function Screenshots() {
                   <img
                     key={active}
                     src={screens[active].src}
-                    alt={screens[active].label}
+                    alt={`GasPilot ${screens[active].label} screen`}
                     className="w-full h-auto block"
-                    width="320"
-                    height="693"
+                    loading="lazy"
+                    width="720"
+                    height="1564"
                   />
                 </div>
               </div>

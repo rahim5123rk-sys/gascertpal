@@ -66,7 +66,7 @@ export default function ResetPassword() {
 
   return (
     <>
-      <SEO title="Reset password - GasPilot" description="Set a new password for your GasPilot account." />
+      <SEO title="Reset password - GasPilot" description="Set a new password for your GasPilot account." path="/reset-password" noindex />
       <section className="mx-auto max-w-md px-4 py-16">
         <h1 className="text-2xl font-semibold text-neutral-900 mb-2">Choose a new password</h1>
         <p className="text-sm text-neutral-600 mb-6">

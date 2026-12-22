@@ -1,0 +1,8 @@
+# Addresses that are the app rather than a page to index. Each is answered with
+# the empty shell; the browser keeps the original address and React routes it.
+/app /shell 200
+/app/* /shell 200
+/team /shell 200
+/forgot-password /shell 200
+/reset-password /shell 200
+/xero-connected /shell 200

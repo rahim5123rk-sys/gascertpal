@@ -56,13 +56,8 @@ export default function Reviews() {
           <h2 className={`text-3xl sm:text-4xl font-bold text-[var(--fg)] mb-4 leading-tight ${
             inView ? 'opacity-0 animate-fade-up' : 'opacity-0'
           }`}>
-            Rated <span className="text-gradient">4.9/5</span> by engineers
+            What engineers say
           </h2>
-          <p className={`text-[var(--fg-muted)] text-base ${
-            inView ? 'opacity-0 animate-fade-up animation-delay-100' : 'opacity-0'
-          }`}>
-            2,400+ ratings from engineers across the UK.
-          </p>
         </div>
 
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-px bg-[var(--border)] rounded-2xl overflow-hidden">

@@ -144,8 +144,8 @@ export default function Features() {
   return (
     <div className="min-h-screen">
       <SEO
-        title="Features - GasPilot Gas Engineer App"
-        description="Gas safety certificates, invoices, quotes, job tracking, scheduling, team management, digital signatures, and more. Add your own logo to every document. Works offline."
+        title="Gas Engineer App Features - Certificates, Invoices, Jobs | GasPilot"
+        description="Gas safety certificates, invoices, quotes, job tracking, scheduling and team management in one app for UK gas engineers. Works offline."
         path="/features"
       />
 
@@ -160,7 +160,7 @@ export default function Features() {
             Certificates, invoices, scheduling, team management - all in one app. Add your own logo, work offline, and look professional from day one.
           </p>
           <a
-            href="https://apps.apple.com/us/app/gaspilot/id6760321543"
+            href="https://apps.apple.com/gb/app/gaspilot/id6760321543"
             target="_blank"
             rel="noopener noreferrer"
             className="btn-primary btn-lg"
@@ -213,7 +213,7 @@ export default function Features() {
             Start your 30-day free trial. No credit card required.
           </p>
           <a
-            href="https://apps.apple.com/us/app/gaspilot/id6760321543"
+            href="https://apps.apple.com/gb/app/gaspilot/id6760321543"
             target="_blank"
             rel="noopener noreferrer"
             className="btn-primary btn-lg"

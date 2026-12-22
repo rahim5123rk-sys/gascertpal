@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useInView } from '../hooks/useInView'
+import { JsonLd } from './SEO'
 
 const faqs = [
   {
@@ -70,6 +71,12 @@ export default function FAQ() {
 
   return (
     <section id="faq" className="py-28 sm:py-36 lg:py-44 border-t border-[var(--border)]">
+      <JsonLd data={{
+        '@type': 'FAQPage',
+        mainEntity: faqs.map(({ q, a }) => ({
+          '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a },
+        })),
+      }} />
       <div className="max-w-3xl mx-auto px-6 sm:px-8" ref={ref}>
         <div className="text-center mb-14 sm:mb-16">
           <p className="text-[var(--fg-dim)] text-xs font-medium uppercase tracking-widest mb-5">FAQ</p>

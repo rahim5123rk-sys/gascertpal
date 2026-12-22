@@ -78,8 +78,8 @@ export default function About() {
   return (
     <div className="min-h-screen">
       <SEO
-        title="About GasPilot - Gas Safety Records, Invoices & Job Management for Gas Engineers"
-        description="GasPilot was built by tradespeople, for tradespeople. Create Gas Safety Records, professional invoices, manage jobs, schedule work, and run your gas engineering business from your phone."
+        title="About GasPilot - Built for UK Gas Engineers"
+        description="Built by tradespeople, for tradespeople. Gas Safety Records, invoices, job management and scheduling for gas engineers, all from your phone."
         path="/about"
       />
 
@@ -113,7 +113,7 @@ export default function About() {
             <div className="w-48 sm:w-56">
               <div className="bg-[var(--bg-elevated)] rounded-[2.2rem] p-2 ring-1 ring-[var(--border)]">
                 <div className="rounded-[1.8rem] overflow-hidden">
-                  <img src="/IMG_2634.PNG" alt="GasPilot dashboard" className="w-full h-auto block" loading="lazy" width="550" height="1110" />
+                  <img src="/screens/about-dashboard.webp" alt="GasPilot dashboard" className="w-full h-auto block" loading="lazy" width="720" height="1564" />
                 </div>
               </div>
               <p className="text-center text-[var(--fg-dim)] text-xs font-medium mt-3">Dashboard</p>
@@ -121,7 +121,7 @@ export default function About() {
             <div className="w-48 sm:w-56">
               <div className="bg-[var(--bg-elevated)] rounded-[2.2rem] p-2 ring-1 ring-[var(--border)]">
                 <div className="rounded-[1.8rem] overflow-hidden">
-                  <img src="/IMG_2633.PNG" alt="GasPilot Gas Safety Record" className="w-full h-auto block" loading="lazy" width="550" height="1110" />
+                  <img src="/screens/about-record.webp" alt="GasPilot Gas Safety Record" className="w-full h-auto block" loading="lazy" width="720" height="1564" />
                 </div>
               </div>
               <p className="text-center text-[var(--fg-dim)] text-xs font-medium mt-3">Gas Safety Record</p>
